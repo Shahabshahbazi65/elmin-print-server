@@ -27,7 +27,7 @@ jobs:
       - name: Setup Capacitor and build Android project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/filesystem @capacitor/share
           npm install -D @capacitor/assets
           mkdir -p www assets
           cp index.html www/index.html
