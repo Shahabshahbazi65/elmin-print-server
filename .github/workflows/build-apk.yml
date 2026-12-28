@@ -49,22 +49,4 @@ jobs:
           KEYSTORE="elmin.keystore"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
 
-          keytool -genkeypair -v -keystore "$KEYSTORE" \
-            -alias elminkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass Elmin@1405 -keypass Elmin@1405 \
-            -dname "CN=Elmin, OU=Studio, O=Elmin, L=Tehran, S=Tehran, C=IR"
-
-          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" elmin-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" \
-            --ks-key-alias elminkey \
-            --ks-pass pass:Elmin@1405 \
-            --key-pass pass:Elmin@1405 \
-            --out elmin-print-studio.apk elmin-aligned.apk
-
-      - name: Upload APK and Keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: elmin-print-studio-release
-          path: |
-            elmin-print-studio.apk
-            elmin.keystore
+          keytool -genkeypair -v -keystore "$KEYSTORE" \ -alias elminkey -keyalg RSA -keysize 2048 -validity 10000 \ -storepass Elmin@1405 -keypass Elmin@1405 \ -dname "CN=Elmin, OU=Studio, O=Elmin, L=Tehran, S=Tehran, C=IR"            "$
