@@ -11,6 +11,7 @@
       --accent: #00b894;
       --blue: #0984e3;
       --purple: #6c5ce7;
+      --orange: #e17055;
       --text: #f1f1f1;
       --muted: #aaa;
     }
@@ -44,6 +45,10 @@
       width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #3a3a3a;
       background: #141414; color: #fff; font-size: 13px;
     }
+    input[type="color"] {
+      width: 100%; height: 38px; padding: 2px; border-radius: 8px;
+      border: 1px solid #3a3a3a; background: #141414; cursor: pointer;
+    }
     button, .file-btn {
       flex: 1; min-width: 130px; padding: 11px 10px; border: none; border-radius: 10px;
       background: #2c2c2c; color: #fff; font-size: 13px; font-weight: bold;
@@ -51,13 +56,19 @@
     }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary, .file-btn { background: var(--accent); color: #0b1f1a; }
+    button.white-btn { background: #f5f6fa; color: #121212; }
     button.blue { background: var(--blue); color: #fff; }
     button.purple { background: var(--purple); color: #fff; }
+    button.orange { background: var(--orange); color: #fff; }
     button.active { outline: 2px solid var(--accent); background: #1d3b34; }
     .info { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; line-height: 1.5; }
     .tip-box {
       font-size: 12px; margin-top: 8px; padding: 8px 10px; border-radius: 8px;
       background: #162420; color: #a3e4d7; border: 1px solid #1e4d40; line-height: 1.5;
+    }
+    .stitch-box {
+      font-size: 13px; font-weight: bold; margin-top: 8px; padding: 10px; border-radius: 8px;
+      background: #1f1b38; color: #dcd6ff; border: 1px solid #4c3fb5; text-align: center; display: none;
     }
     .status {
       font-size: 12px; margin-top: 8px; padding: 8px; border-radius: 8px;
@@ -69,7 +80,7 @@
 
   <div class="header">
     <h2>استودیو چاپ و گلدوزی المین</h2>
-    <p>سایزبندی سانتی‌متری (300 DPI) • حذف پس‌زمینه • خروجی DTF و گلدوزی DST</p>
+    <p>300 DPI • تغییر رنگ طبیعی • DTF (PNG/TIFF) با لایه آخر سفید • گلدوزی DST</p>
   </div>
 
   <div class="card">
@@ -126,15 +137,89 @@
   </div>
 
   <div class="card">
-    <strong>۳. خروجی‌های سریع (آفلاین روی گوشی)</strong>
+    <strong>۳. تغییر رنگ حرفه‌ای (مثلاً چمن سبز ← قهوه‌ای / لباس سبز ← نارنجی)</strong>
     <div class="row">
-      <button id="exportDtf" class="primary">DTF معمولی (PNG شفاف)</button>
-      <button id="exportPuff">لایه برجسته (ماسک)</button>
+      <button id="eyedropperToggle">قطره‌چکان از روی عکس: خاموش</button>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>رنگ قبلی (هدف)</label>
+        <input type="color" id="srcColor" value="#2ecc71">
+      </div>
+      <div class="field">
+        <label>رنگ جدید</label>
+        <input type="color" id="dstColor" value="#e67e22">
+      </div>
+      <div class="field">
+        <label>دامنه تغییر: <span id="repTolVal">65</span></label>
+        <input type="range" id="replaceTol" min="10" max="200" value="65">
+      </div>
+    </div>
+    <div class="row">
+      <label style="font-size:12px; display:flex; align-items:center; gap:6px; width:100%;">
+        <input type="checkbox" id="preserveShade" checked>
+        حفظ سایه‌روشن و بافت (برای طبیعی ماندن چمن، لباس و سایه‌ها)
+      </label>
+    </div>
+    <div class="row">
+      <button id="replaceColorBtn" class="primary">تغییر رنگ انتخابی</button>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <div class="field">
+        <label>طیف کلی رنگ (Hue): <span id="hueVal">0</span>°</label>
+        <input type="range" id="hueShift" min="-180" max="180" value="0">
+      </div>
+      <div class="field">
+        <label>غلظت (Saturation): <span id="satVal">100</span>%</label>
+        <input type="range" id="satAdj" min="0" max="200" value="100">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>روشنایی: <span id="briVal">100</span>%</label>
+        <input type="range" id="briAdj" min="50" max="180" value="100">
+      </div>
+      <div class="field">
+        <label>کنتراست: <span id="conVal">100</span>%</label>
+        <input type="range" id="conAdj" min="50" max="180" value="100">
+      </div>
+    </div>
+    <div class="row">
+      <button id="applyColorAdjBtn" class="orange">اعمال اصلاح رنگ</button>
+      <button id="resetColorAdjBtn">بازنشانی اسلایدرها</button>
     </div>
   </div>
 
   <div class="card">
-    <strong>۴. تنظیمات هوشمند گلدوزی و پردازش سرور</strong>
+    <strong>۴. پکیج لایه‌ای چاپ DTF و برجسته (لایه آخر همیشه سفید)</strong>
+    <div class="row">
+      <div class="field">
+        <label>تعداد رنگ طرح (مثلاً ۴)</label>
+        <input type="number" id="dtfColors" min="1" max="12" value="4">
+      </div>
+      <div class="field">
+        <label>فرمت فایل چاپخانه</label>
+        <select id="dtfFormat">
+          <option value="tiff">TIFF (صنعتی 300 DPI)</option>
+          <option value="png">PNG (شفاف 300 DPI)</option>
+        </select>
+      </div>
+    </div>
+    <div class="tip-box" id="layerOrderTip">
+      ترتیب خروجی: لایه ۱ تا ۴ رنگی • <strong>لایه ۵ (آخر) = سفید خالص</strong>
+    </div>
+    <div class="row">
+      <button id="srvBundleDtfBtn" class="blue">دانلود ZIP لایه‌ای DTF</button>
+      <button id="srvBundlePuffBtn" class="purple">دانلود ZIP برجسته (Puff)</button>
+    </div>
+    <div class="row">
+      <button id="exportDtf" class="primary">فوری PNG رنگی</button>
+      <button id="exportWhite" class="white-btn">فوری PNG لایه سفید</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>۵. تنظیمات هوشمند گلدوزی، تفکیک رنگ و فایل DST</strong>
     <div class="row">
       <div class="field">
         <label>جنس پارچه (تنظیم اتومات)</label>
@@ -150,37 +235,55 @@
         </select>
       </div>
       <div class="field">
-        <label>نوع دوخت گلدوزی</label>
-        <select id="stitchSelect">
-          <option value="tatami">تاتامی / پرکنی (مناسب تیراژ بالا)</option>
-          <option value="satin">ساتن (نوشته و خطوط پهن)</option>
-          <option value="triple">تریپل ران (سه بخیه ضخیم)</option>
-          <option value="stipple">استیپل / تور (مصرف نخ کم)</option>
-          <option value="running">خطی / رانینگ (ساده)</option>
+        <label>تیراژ سفارش (کاهش هزینه)</label>
+        <select id="runSize">
+          <option value="low">تیراژ پایین (زیر ۵۰ عدد)</option>
+          <option value="medium">تیراژ متوسط (۵۰ تا ۳۰۰ عدد)</option>
+          <option value="high">تیراژ بالا (بالای ۳۰۰ عدد)</option>
         </select>
       </div>
     </div>
     <div class="row">
       <div class="field">
+        <label>تشخیص رنگ گلدوزی</label>
+        <select id="colorMode">
+          <option value="auto">اتومات (تشخیص هوشمند رنگ)</option>
+          <option value="manual">دستی (تعیین تعداد سوزن)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>تعداد سوزن / رنگ (حالت دستی)</label>
+        <input type="number" id="needleCount" min="1" max="15" value="3" disabled>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>نوع دوخت گلدوزی</label>
+        <select id="stitchSelect">
+          <option value="tatami">تاتامی / پرکنی (مناسب تیراژ بالا)</option>
+          <option value="satin">ساتن (نوشته و خطوط پهن)</option>
+          <option value="puff3d">گلدوزی برجسته فوم‌دار (3D Puff)</option>
+          <option value="triple">تریپل ران (سه بخیه ضخیم)</option>
+          <option value="stipple">استیپل / تور (مصرف نخ کم)</option>
+          <option value="running">خطی / رانینگ (ساده)</option>
+        </select>
+      </div>
+      <div class="field">
         <label>زاویه دوخت (درجه)</label>
         <input type="number" id="angleDeg" step="1" value="45">
       </div>
       <div class="field">
-        <label>تراکم / فاصله ردیف (mm)</label>
+        <label>تراکم (mm)</label>
         <input type="number" id="stepMm" step="0.02" value="0.45">
       </div>
     </div>
     <div class="tip-box" id="fabricTip">
       پیشنهاد خودکار (یکرو ۳۰/۲۸): تاتامی سبک (۰.۴۵ mm) با زاویه ۴۵° و زیرکش سبک. از لایی برشی استفاده کنید.
     </div>
+    <div class="stitch-box" id="stitchCountBox"></div>
     <div class="row">
-      <button id="srvDtfBtn" class="blue">خروجی DTF از سرور</button>
-      <button id="srvPuffBtn" class="blue">ماسک برجسته از سرور</button>
+      <button id="srvDstBtn" class="purple">دانلود DST + شمارش سوزن</button>
     </div>
-    <div class="row">
-      <button id="srvDstBtn" class="purple">دانلود فایل گلدوزی (DST.)</button>
-    </div>
-    <div class="info">در اولین درخواست پس از استراحت سرور، ممکن است حدود ۴۰ تا ۵۰ ثانیه زمان ببرد.</div>
   </div>
 
 <script>
@@ -232,27 +335,206 @@
   const tolVal = document.getElementById('tolVal');
   const brushSize = document.getElementById('brushSize');
   const brushVal = document.getElementById('brushVal');
+  const dtfColors = document.getElementById('dtfColors');
+  const dtfFormat = document.getElementById('dtfFormat');
+  const layerOrderTip = document.getElementById('layerOrderTip');
   const fabricSelect = document.getElementById('fabricSelect');
+  const runSize = document.getElementById('runSize');
+  const colorMode = document.getElementById('colorMode');
+  const needleCount = document.getElementById('needleCount');
   const stitchSelect = document.getElementById('stitchSelect');
   const angleDeg = document.getElementById('angleDeg');
   const stepMm = document.getElementById('stepMm');
   const fabricTip = document.getElementById('fabricTip');
+  const stitchCountBox = document.getElementById('stitchCountBox');
   const eraserToggle = document.getElementById('eraserToggle');
+  const eyedropperToggle = document.getElementById('eyedropperToggle');
   const dimInfo = document.getElementById('dimInfo');
   const statusBox = document.getElementById('statusBox');
 
+  const hueShift = document.getElementById('hueShift');
+  const satAdj = document.getElementById('satAdj');
+  const briAdj = document.getElementById('briAdj');
+  const conAdj = document.getElementById('conAdj');
+  const hueVal = document.getElementById('hueVal');
+  const satVal = document.getElementById('satVal');
+  const briVal = document.getElementById('briVal');
+  const conVal = document.getElementById('conVal');
+  const srcColor = document.getElementById('srcColor');
+  const dstColor = document.getElementById('dstColor');
+  const replaceTol = document.getElementById('replaceTol');
+  const repTolVal = document.getElementById('repTolVal');
+  const preserveShade = document.getElementById('preserveShade');
+
   let aspect = 1;
   let eraserMode = false;
+  let eyedropperMode = false;
   let isDrawing = false;
   let history = [];
 
-  fabricSelect.addEventListener('change', () => {
+  function updateLayerTip() {
+    const n = Math.max(1, Math.min(12, parseInt(dtfColors.value || '4', 10)));
+    layerOrderTip.innerHTML = `ترتیب خروجی: لایه ۱ تا ${n} رنگی • <strong>لایه ${n + 1} (آخر) = سفید خالص</strong>`;
+  }
+  dtfColors.addEventListener('input', updateLayerTip);
+
+  colorMode.addEventListener('change', () => {
+    needleCount.disabled = colorMode.value === 'auto';
+  });
+
+  function updateFilterPreview() {
+    hueVal.textContent = hueShift.value;
+    satVal.textContent = satAdj.value;
+    briVal.textContent = briAdj.value;
+    conVal.textContent = conAdj.value;
+    canvas.style.filter = `hue-rotate(${hueShift.value}deg) saturate(${satAdj.value}%) brightness(${briAdj.value}%) contrast(${conAdj.value}%)`;
+  }
+
+  [hueShift, satAdj, briAdj, conAdj].forEach(el => el.addEventListener('input', updateFilterPreview));
+  replaceTol.addEventListener('input', () => repTolVal.textContent = replaceTol.value);
+
+  function resetSliders() {
+    hueShift.value = 0; satAdj.value = 100; briAdj.value = 100; conAdj.value = 100;
+    updateFilterPreview();
+  }
+  document.getElementById('resetColorAdjBtn').addEventListener('click', resetSliders);
+
+  document.getElementById('applyColorAdjBtn').addEventListener('click', () => {
+    if (!canvas.width) return;
+    saveHistory();
+    const tmp = document.createElement('canvas');
+    tmp.width = canvas.width; tmp.height = canvas.height;
+    const tctx = tmp.getContext('2d');
+    tctx.filter = `hue-rotate(${hueShift.value}deg) saturate(${satAdj.value}%) brightness(${briAdj.value}%) contrast(${conAdj.value}%)`;
+    tctx.drawImage(canvas, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(tmp, 0, 0);
+    resetSliders();
+    saveHistory();
+    showStatus('اصلاح رنگ روی تصویر اعمال شد.');
+  });
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    let r, g, b;
+    if (s === 0) {
+      r = g = b = l;
+    } else {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1 / 3);
+      g = hue2rgb(p, q, h);
+      b = hue2rgb(p, q, h - 1 / 3);
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+  }
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.substring(0, 2), 16),
+      parseInt(clean.substring(2, 4), 16),
+      parseInt(clean.substring(4, 6), 16)
+    ];
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  document.getElementById('replaceColorBtn').addEventListener('click', () => {
+    if (!canvas.width) return;
+    saveHistory();
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+    const [sr, sg, sb] = hexToRgb(srcColor.value);
+    const [dr, dg, db] = hexToRgb(dstColor.value);
+    const [, ds, dl] = rgbToHsl(dr, dg, db);
+    const [dh] = rgbToHsl(dr, dg, db);
+    const [, , sl] = rgbToHsl(sr, sg, sb);
+    const tol = parseInt(replaceTol.value, 10);
+    const keepShade = preserveShade.checked;
+    let changed = 0;
+
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 20) continue;
+      const dist = Math.sqrt((d[i] - sr) ** 2 + (d[i + 1] - sg) ** 2 + (d[i + 2] - sb) ** 2);
+      if (dist <= tol) {
+        if (keepShade) {
+          const [, , pl] = rgbToHsl(d[i], d[i + 1], d[i + 2]);
+          // حفظ نسبت سایه‌روشن اصلی روی رنگ جدید
+          const adjustedL = Math.max(0.05, Math.min(0.95, dl + (pl - sl) * 0.85));
+          const [nr, ng, nb] = hslToRgb(dh, ds, adjustedL);
+          d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+        } else {
+          d[i] = dr; d[i + 1] = dg; d[i + 2] = db;
+        }
+        changed++;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    saveHistory();
+    showStatus(changed > 0 ? 'رنگ با موفقیت جایگزین شد. اگر رنگ دیگری هم می‌خواهید دوباره بزنید.' : 'پیکسلی در این محدوده پیدا نشد؛ دامنه تغییر را کمی بیشتر کنید.');
+  });
+
+  function applyFabricAndRunPreset() {
     const p = FABRIC_TIPS[fabricSelect.value];
     if (!p) return;
+    let step = p.step;
+    let stitch = stitchSelect.value === 'puff3d' ? 'puff3d' : p.stitch;
+    let note = p.tip;
+
+    if (stitch === 'puff3d') {
+      step = 0.24;
+      note = 'گلدوزی برجسته فوم‌دار (3D Puff): تراکم خودکار ۰.۲۴ mm + دستور STOP وسط کار برای قرار دادن فوم.';
+    } else if (runSize.value === 'medium') {
+      step = +(step + 0.04).toFixed(2);
+      note += ' | تیراژ متوسط: فاصله ردیف بازتر شد تا مصرف نخ و هزینه کاهش یابد.';
+    } else if (runSize.value === 'high') {
+      step = +(step + 0.08).toFixed(2);
+      stitch = 'tatami';
+      note += ' | تیراژ بالا: تنظیم اقتصادی (تاتامی باز) برای کمترین هزینه نخ و بیشترین سرعت دستگاه.';
+    }
+
     angleDeg.value = p.angle;
-    stepMm.value = p.step.toFixed(2);
-    stitchSelect.value = p.stitch;
-    fabricTip.textContent = p.tip;
+    stepMm.value = step.toFixed(2);
+    stitchSelect.value = stitch;
+    fabricTip.textContent = note;
+  }
+
+  fabricSelect.addEventListener('change', applyFabricAndRunPreset);
+  runSize.addEventListener('change', applyFabricAndRunPreset);
+  stitchSelect.addEventListener('change', () => {
+    if (stitchSelect.value === 'puff3d') {
+      stepMm.value = '0.24';
+      fabricTip.textContent = 'گلدوزی برجسته فوم‌دار (3D Puff): تراکم خودکار ۰.۲۴ mm + دستور STOP وسط کار برای قرار دادن فوم.';
+    } else {
+      applyFabricAndRunPreset();
+    }
   });
 
   function showStatus(msg, show = true) {
@@ -262,7 +544,7 @@
 
   function saveHistory() {
     if (!canvas.width || !canvas.height) return;
-    if (history.length > 10) history.shift();
+    if (history.length > 12) history.shift();
     history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
   }
 
@@ -284,32 +566,28 @@
         w = Math.round(w * scale);
         h = Math.round(h * scale);
       }
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = w; canvas.height = h;
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       aspect = w / h;
       widthCm.value = 10;
       heightCm.value = (10 / aspect).toFixed(1);
+      resetSliders();
       history = [];
       saveHistory();
       updateDimInfo();
+      stitchCountBox.style.display = 'none';
       showStatus('', false);
     };
     img.src = URL.createObjectURL(file);
   });
 
   widthCm.addEventListener('input', () => {
-    if (lockRatio.checked && aspect) {
-      heightCm.value = (parseFloat(widthCm.value || 1) / aspect).toFixed(1);
-    }
+    if (lockRatio.checked && aspect) heightCm.value = (parseFloat(widthCm.value || 1) / aspect).toFixed(1);
     updateDimInfo();
   });
-
   heightCm.addEventListener('input', () => {
-    if (lockRatio.checked && aspect) {
-      widthCm.value = (parseFloat(heightCm.value || 1) * aspect).toFixed(1);
-    }
+    if (lockRatio.checked && aspect) widthCm.value = (parseFloat(heightCm.value || 1) * aspect).toFixed(1);
     updateDimInfo();
   });
 
@@ -318,8 +596,25 @@
 
   eraserToggle.addEventListener('click', () => {
     eraserMode = !eraserMode;
+    if (eraserMode) {
+      eyedropperMode = false;
+      eyedropperToggle.classList.remove('active');
+      eyedropperToggle.textContent = 'قطره‌چکان از روی عکس: خاموش';
+    }
     eraserToggle.classList.toggle('active', eraserMode);
     eraserToggle.textContent = eraserMode ? 'پاک‌کن دستی: روشن' : 'پاک‌کن دستی: خاموش';
+  });
+
+  eyedropperToggle.addEventListener('click', () => {
+    eyedropperMode = !eyedropperMode;
+    if (eyedropperMode) {
+      eraserMode = false;
+      eraserToggle.classList.remove('active');
+      eraserToggle.textContent = 'پاک‌کن دستی: خاموش';
+      showStatus('حالا دقیقاً روی رنگی از عکس (مثلاً چمن یا لباس) لمس کنید.');
+    }
+    eyedropperToggle.classList.toggle('active', eyedropperMode);
+    eyedropperToggle.textContent = eyedropperMode ? 'قطره‌چکان از روی عکس: روشن' : 'قطره‌چکان از روی عکس: خاموش';
   });
 
   document.getElementById('undoBtn').addEventListener('click', () => {
@@ -336,11 +631,8 @@
     const d = imgData.data;
     const bgR = d[0], bgG = d[1], bgB = d[2];
     const tol = parseInt(tolerance.value, 10);
-
     for (let i = 0; i < d.length; i += 4) {
-      const dist = Math.sqrt(
-        (d[i] - bgR) ** 2 + (d[i + 1] - bgG) ** 2 + (d[i + 2] - bgB) ** 2
-      );
+      const dist = Math.sqrt((d[i] - bgR) ** 2 + (d[i + 1] - bgG) ** 2 + (d[i + 2] - bgB) ** 2);
       if (dist <= tol) d[i + 3] = 0;
     }
     ctx.putImageData(imgData, 0, 0);
@@ -352,17 +644,30 @@
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
-      x: (clientX - rect.left) * (canvas.width / rect.width),
-      y: (clientY - rect.top) * (canvas.height / rect.height)
+      x: Math.max(0, Math.min(canvas.width - 1, (clientX - rect.left) * (canvas.width / rect.width))),
+      y: Math.max(0, Math.min(canvas.height - 1, (clientY - rect.top) * (canvas.height / rect.height)))
     };
   }
 
-  function startErase(e) {
-    if (!eraserMode || !canvas.width) return;
+  function handleCanvasStart(e) {
+    if (!canvas.width) return;
+    if (eyedropperMode) {
+      e.preventDefault();
+      const p = getPos(e);
+      const px = ctx.getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1).data;
+      srcColor.value = rgbToHex(px[0], px[1], px[2]);
+      eyedropperMode = false;
+      eyedropperToggle.classList.remove('active');
+      eyedropperToggle.textContent = 'قطره‌چکان از روی عکس: خاموش';
+      showStatus(`رنگ هدف انتخاب شد (${srcColor.value}). حالا رنگ جدید را انتخاب کنید و دکمه تغییر رنگ را بزنید.`);
+      return;
+    }
+    if (!eraserMode) return;
     isDrawing = true;
     saveHistory();
     erase(e);
   }
+
   function erase(e) {
     if (!isDrawing || !eraserMode) return;
     e.preventDefault();
@@ -376,10 +681,10 @@
   }
   function endErase() { isDrawing = false; }
 
-  canvas.addEventListener('mousedown', startErase);
+  canvas.addEventListener('mousedown', handleCanvasStart);
   canvas.addEventListener('mousemove', erase);
   window.addEventListener('mouseup', endErase);
-  canvas.addEventListener('touchstart', startErase, { passive: false });
+  canvas.addEventListener('touchstart', handleCanvasStart, { passive: false });
   canvas.addEventListener('touchmove', erase, { passive: false });
   window.addEventListener('touchend', endErase);
 
@@ -392,22 +697,33 @@
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
+  function getExportCanvasBlob() {
+    return new Promise(resolve => {
+      const tmp = document.createElement('canvas');
+      tmp.width = canvas.width; tmp.height = canvas.height;
+      const tctx = tmp.getContext('2d');
+      tctx.filter = `hue-rotate(${hueShift.value}deg) saturate(${satAdj.value}%) brightness(${briAdj.value}%) contrast(${conAdj.value}%)`;
+      tctx.drawImage(canvas, 0, 0);
+      tmp.toBlob(resolve, 'image/png');
+    });
+  }
+
   function downloadScaled(mode, filename) {
-    if (!canvas.width) return;
+    if (!canvas.width) { showStatus('اول یک عکس از گالری انتخاب کنید.'); return; }
     const wPx = Math.round((parseFloat(widthCm.value || 1) / 2.54) * DPI);
     const hPx = Math.round((parseFloat(heightCm.value || 1) / 2.54) * DPI);
     const out = document.createElement('canvas');
-    out.width = wPx;
-    out.height = hPx;
+    out.width = wPx; out.height = hPx;
     const octx = out.getContext('2d');
+    octx.filter = `hue-rotate(${hueShift.value}deg) saturate(${satAdj.value}%) brightness(${briAdj.value}%) contrast(${conAdj.value}%)`;
     octx.drawImage(canvas, 0, 0, wPx, hPx);
 
-    if (mode === 'puff') {
+    if (mode === 'white') {
       const imgData = octx.getImageData(0, 0, wPx, hPx);
       const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] > 20) {
-          d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 255;
+          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 255;
         } else {
           d[i + 3] = 0;
         }
@@ -416,55 +732,55 @@
     }
 
     out.toBlob((blob) => {
-      if (blob) downloadBlob(blob, filename);
+      if (blob) {
+        downloadBlob(blob, filename);
+        showStatus(`فایل ${filename} دانلود شد.`);
+      }
     }, 'image/png');
   }
 
   document.getElementById('exportDtf').addEventListener('click', () => {
-    downloadScaled('dtf', `elmin_dtf_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
+    downloadScaled('dtf', `elmin_dtf_color_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
   });
 
-  document.getElementById('exportPuff').addEventListener('click', () => {
-    downloadScaled('puff', `elmin_puff_mask_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
+  document.getElementById('exportWhite').addEventListener('click', () => {
+    downloadScaled('white', `elmin_dtf_white_layer_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
   });
 
-  async function sendToServer(endpoint, filename, isDst = false) {
-    if (!canvas.width) {
-      showStatus('اول یک عکس از گالری انتخاب کنید.');
-      return;
-    }
-
-    const buttons = document.querySelectorAll('#srvDtfBtn, #srvPuffBtn, #srvDstBtn');
+  async function sendToServer(endpoint, filename, extra = {}, isDst = false) {
+    if (!canvas.width) { showStatus('اول یک عکس از گالری انتخاب کنید.'); return; }
+    const buttons = document.querySelectorAll('#srvBundleDtfBtn, #srvBundlePuffBtn, #srvDstBtn');
     buttons.forEach(b => b.disabled = true);
-    showStatus('در حال اتصال به سرور المین و پردازش فایل... لطفاً کمی صبر کنید.');
+    showStatus('در حال اتصال به سرور المین و ساخت لایه‌ها... لطفاً کمی صبر کنید.');
 
     try {
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const blob = await getExportCanvasBlob();
       const formData = new FormData();
       formData.append('file', blob, 'input.png');
       formData.append('width_cm', widthCm.value || '10');
       formData.append('height_cm', heightCm.value || '10');
       formData.append('tolerance', tolerance.value || '35');
+      Object.entries(extra).forEach(([k, v]) => formData.append(k, v));
 
+      const res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: formData });
+      if (!res.ok) throw new Error(`خطای سرور (${res.status})`);
+
+      let finalName = filename;
       if (isDst) {
-        formData.append('fabric', fabricSelect.value);
-        formData.append('stitch_type', stitchSelect.value);
-        formData.append('angle_deg', angleDeg.value || '45');
-        formData.append('step_mm', stepMm.value || '0.45');
-      }
-
-      const res = await fetch(`${API_BASE}${endpoint}`, {
-        method: 'POST',
-        body: formData
-      });
-
-      if (!res.ok) {
-        throw new Error(`خطای سرور (${res.status})`);
+        const stitches = res.headers.get('X-Elmin-Stitch-Count');
+        const needlesUsed = res.headers.get('X-Elmin-Needle-Count') || needleCount.value || '1';
+        if (stitches) {
+          const stNum = parseInt(stitches, 10);
+          const modeLabel = colorMode.value === 'auto' ? 'اتومات' : 'دستی';
+          stitchCountBox.textContent = `تعداد بخیه (ضربه سوزن): ${stNum.toLocaleString('fa-IR')} | سوزن/رنگ (${modeLabel}): ${needlesUsed}`;
+          stitchCountBox.style.display = 'block';
+          finalName = `elmin_${fabricSelect.value}_${stitchSelect.value}_${needlesUsed}n_${stNum}st.dst`;
+        }
       }
 
       const outBlob = await res.blob();
-      downloadBlob(outBlob, filename);
-      showStatus(`فایل ${filename} با موفقیت آماده و دانلود شد.`);
+      downloadBlob(outBlob, finalName);
+      showStatus(`فایل ${finalName} با موفقیت آماده و دانلود شد.`);
     } catch (err) {
       showStatus(`خطا در ارتباط با سرور: ${err.message}`);
     } finally {
@@ -472,18 +788,39 @@
     }
   }
 
-  document.getElementById('srvDtfBtn').addEventListener('click', () => {
-    sendToServer('/remove-bg', `elmin_server_dtf_${widthCm.value}x${heightCm.value}cm.png`);
+  document.getElementById('srvBundleDtfBtn').addEventListener('click', () => {
+    const n = Math.max(1, Math.min(12, parseInt(dtfColors.value || '4', 10)));
+    const fmt = dtfFormat.value;
+    sendToServer(
+      '/dtf-bundle',
+      `elmin_dtf_${n}colors_layer${n + 1}_white_${fmt}.zip`,
+      { color_count: String(n), mode: 'dtf', out_format: fmt, choke_px: '1' }
+    );
   });
 
-  document.getElementById('srvPuffBtn').addEventListener('click', () => {
-    sendToServer('/puff-mask', `elmin_server_puff_${widthCm.value}x${heightCm.value}cm.png`);
+  document.getElementById('srvBundlePuffBtn').addEventListener('click', () => {
+    const n = Math.max(1, Math.min(12, parseInt(dtfColors.value || '4', 10)));
+    const fmt = dtfFormat.value;
+    sendToServer(
+      '/dtf-bundle',
+      `elmin_puff_${n}colors_layer${n + 1}_white_${fmt}.zip`,
+      { color_count: String(n), mode: 'puff', out_format: fmt, choke_px: '1' }
+    );
   });
 
   document.getElementById('srvDstBtn').addEventListener('click', () => {
     sendToServer(
       '/to-dst',
       `elmin_${fabricSelect.value}_${stitchSelect.value}_${widthCm.value}cm.dst`,
+      {
+        fabric: fabricSelect.value,
+        stitch_type: stitchSelect.value,
+        angle_deg: angleDeg.value || '45',
+        step_mm: stepMm.value || '0.45',
+        needles: needleCount.value || '1',
+        color_mode: colorMode.value,
+        run_size: runSize.value
+      },
       true
     );
   });
