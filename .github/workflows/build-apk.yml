@@ -1,0 +1,67 @@
+name: Build Elmin APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Capacitor and build Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          mkdir -p www
+          cp index.html www/index.html
+          npx cap init "استودیو چاپ و گلدوزی المین" "ir.elmin.printstudio" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build unsigned release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Generate keystore and sign APK
+        run: |
+          UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          KEYSTORE="elmin.keystore"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+
+          keytool -genkeypair -v -keystore "$KEYSTORE" \
+            -alias elminkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass Elmin@1405 -keypass Elmin@1405 \
+            -dname "CN=Elmin, OU=Studio, O=Elmin, L=Tehran, S=Tehran, C=IR"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" elmin-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" \
+            --ks-key-alias elminkey \
+            --ks-pass pass:Elmin@1405 \
+            --key-pass pass:Elmin@1405 \
+            --out elmin-print-studio.apk elmin-aligned.apk
+
+      - name: Upload APK and Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: elmin-print-studio-release
+          path: |
+            elmin-print-studio.apk
+            elmin.keystore
