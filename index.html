@@ -1,1 +1,492 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>استودیو چاپ و گلدوزی المین</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --accent: #00b894;
+      --blue: #0984e3;
+      --purple: #6c5ce7;
+      --text: #f1f1f1;
+      --muted: #aaa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 12px; background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .header { width: 100%; max-width: 520px; text-align: center; }
+    .header h2 { margin: 4px 0; color: var(--accent); font-size: 20px; }
+    .header p { margin: 0; font-size: 12px; color: var(--muted); }
+    .card {
+      width: 100%; max-width: 520px; background: var(--card);
+      border-radius: 14px; padding: 12px; border: 1px solid #2e2e2e;
+    }
+    .canvas-wrap {
+      width: 100%; min-height: 250px; max-height: 380px; overflow: auto;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; border: 1px dashed #444;
+      background-image: linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+        linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+        linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    canvas { max-width: 100%; touch-action: none; display: block; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .field { flex: 1; min-width: 105px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    input[type="number"], input[type="range"], select {
+      width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #3a3a3a;
+      background: #141414; color: #fff; font-size: 13px;
+    }
+    button, .file-btn {
+      flex: 1; min-width: 130px; padding: 11px 10px; border: none; border-radius: 10px;
+      background: #2c2c2c; color: #fff; font-size: 13px; font-weight: bold;
+      cursor: pointer; text-align: center;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary, .file-btn { background: var(--accent); color: #0b1f1a; }
+    button.blue { background: var(--blue); color: #fff; }
+    button.purple { background: var(--purple); color: #fff; }
+    button.active { outline: 2px solid var(--accent); background: #1d3b34; }
+    .info { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; line-height: 1.5; }
+    .tip-box {
+      font-size: 12px; margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: #162420; color: #a3e4d7; border: 1px solid #1e4d40; line-height: 1.5;
+    }
+    .status {
+      font-size: 12px; margin-top: 8px; padding: 8px; border-radius: 8px;
+      background: #161616; color: #ffeaa7; text-align: center; display: none;
+    }
+  </style>
+</head>
+<body>
 
+  <div class="header">
+    <h2>استودیو چاپ و گلدوزی المین</h2>
+    <p>سایزبندی سانتی‌متری (300 DPI) • حذف پس‌زمینه • خروجی DTF و گلدوزی DST</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label class="file-btn">
+        انتخاب عکس از گالری
+        <input type="file" id="upload" accept="image/*" hidden>
+      </label>
+      <button id="undoBtn">بازگشت (Undo)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="info" id="dimInfo">هنوز عکسی انتخاب نشده است</div>
+    <div class="status" id="statusBox"></div>
+  </div>
+
+  <div class="card">
+    <strong>۱. تنظیم اندازه (سانتی‌متر در 300 DPI)</strong>
+    <div class="row">
+      <div class="field">
+        <label>عرض (cm)</label>
+        <input type="number" id="widthCm" step="0.1" value="10">
+      </div>
+      <div class="field">
+        <label>ارتفاع (cm)</label>
+        <input type="number" id="heightCm" step="0.1" value="10">
+      </div>
+      <div class="field" style="flex:0.6; min-width:85px; justify-content:center;">
+        <label><input type="checkbox" id="lockRatio" checked> قفل تناسب</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>۲. حذف پس‌زمینه (اتومات و دستی)</strong>
+    <div class="row">
+      <div class="field">
+        <label>حساسیت حذف اتومات: <span id="tolVal">35</span></label>
+        <input type="range" id="tolerance" min="5" max="120" value="35">
+      </div>
+      <button id="autoBgBtn" class="primary">حذف اتومات پس‌زمینه</button>
+    </div>
+    <div class="row">
+      <button id="eraserToggle">پاک‌کن دستی: خاموش</button>
+      <div class="field">
+        <label>سایز پاک‌کن: <span id="brushVal">24</span></label>
+        <input type="range" id="brushSize" min="5" max="80" value="24">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>۳. خروجی‌های سریع (آفلاین روی گوشی)</strong>
+    <div class="row">
+      <button id="exportDtf" class="primary">DTF معمولی (PNG شفاف)</button>
+      <button id="exportPuff">لایه برجسته (ماسک)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>۴. تنظیمات هوشمند گلدوزی و پردازش سرور</strong>
+    <div class="row">
+      <div class="field">
+        <label>جنس پارچه (تنظیم اتومات)</label>
+        <select id="fabricSelect">
+          <option value="jersey_30_28">پنبه یکرو ۳۰ و ۲۸ (تیشرت تابستانه)</option>
+          <option value="jersey_lycra">پنبه یکرو لاکرا ۳۰ و ۲۸ (شلوار)</option>
+          <option value="hoodie">دورس / هودی / پنبه ضخیم</option>
+          <option value="tshirt">تیشرت نخی / لاکوست (پولو)</option>
+          <option value="denim">جین و کتان</option>
+          <option value="nylon">شمعی / نایلون / بادگیر</option>
+          <option value="leather">چرم طبیعی و مصنوعی</option>
+          <option value="velvet">مخمل / حوله‌ای / بافت‌دار</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>نوع دوخت گلدوزی</label>
+        <select id="stitchSelect">
+          <option value="tatami">تاتامی / پرکنی (مناسب تیراژ بالا)</option>
+          <option value="satin">ساتن (نوشته و خطوط پهن)</option>
+          <option value="triple">تریپل ران (سه بخیه ضخیم)</option>
+          <option value="stipple">استیپل / تور (مصرف نخ کم)</option>
+          <option value="running">خطی / رانینگ (ساده)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>زاویه دوخت (درجه)</label>
+        <input type="number" id="angleDeg" step="1" value="45">
+      </div>
+      <div class="field">
+        <label>تراکم / فاصله ردیف (mm)</label>
+        <input type="number" id="stepMm" step="0.02" value="0.45">
+      </div>
+    </div>
+    <div class="tip-box" id="fabricTip">
+      پیشنهاد خودکار (یکرو ۳۰/۲۸): تاتامی سبک (۰.۴۵ mm) با زاویه ۴۵° و زیرکش سبک. از لایی برشی استفاده کنید.
+    </div>
+    <div class="row">
+      <button id="srvDtfBtn" class="blue">خروجی DTF از سرور</button>
+      <button id="srvPuffBtn" class="blue">ماسک برجسته از سرور</button>
+    </div>
+    <div class="row">
+      <button id="srvDstBtn" class="purple">دانلود فایل گلدوزی (DST.)</button>
+    </div>
+    <div class="info">در اولین درخواست پس از استراحت سرور، ممکن است حدود ۴۰ تا ۵۰ ثانیه زمان ببرد.</div>
+  </div>
+
+<script>
+  const API_BASE = "https://elmin-print-server.onrender.com";
+  const DPI = 300;
+
+  const FABRIC_TIPS = {
+    jersey_30_28: {
+      angle: 45, step: 0.45, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار (یکرو ۳۰/۲۸): تاتامی سبک (۰.۴۵ mm) با زاویه ۴۵° و زیرکش سبک. از لایی برشی استفاده کنید.'
+    },
+    jersey_lycra: {
+      angle: 45, step: 0.48, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار (یکرو لاکرا ۳۰/۲۸): تاتامی باز (۰.۴۸ mm) با زاویه ۴۵° تا کشسانی پارچه باعث موج و جمع‌شدن دوخت نشود.'
+    },
+    hoodie: {
+      angle: 40, step: 0.40, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار: دوخت تاتامی با زاویه ۴۰° و فاصله ۰.۴۰ mm + زیرکش (بهترین گزینه برای تیراژ بالا).'
+    },
+    tshirt: {
+      angle: 45, step: 0.45, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار: تاتامی سبک‌تر (۰.۴۵ mm) با زاویه ۴۵° + زیرکش شبکه‌ای برای جلوگیری از جمع شدن پارچه کشی.'
+    },
+    denim: {
+      angle: 42, step: 0.38, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار: تاتامی یا ساتن متراکم (۰.۳۸ mm) با زاویه ۴۲° (جین مقاوم است و جمع نمی‌شود).'
+    },
+    nylon: {
+      angle: 40, step: 0.50, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار: تاتامی باز (۰.۵۰ mm) بدون زیرکش سنگین تا پارچه شمعی سوراخ یا موج‌دار نشود.'
+    },
+    leather: {
+      angle: 45, step: 0.58, stitch: 'running',
+      tip: 'پیشنهاد خودکار: دوخت باز (۰.۵۸ mm) بدون زیرکش برای جلوگیری از بریده شدن خطی چرم.'
+    },
+    velvet: {
+      angle: 40, step: 0.38, stitch: 'tatami',
+      tip: 'پیشنهاد خودکار: تاتامی متراکم (۰.۳۸ mm) + زیرکش سنگین (حتماً از طلق رویی استفاده کنید).'
+    }
+  };
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const upload = document.getElementById('upload');
+  const widthCm = document.getElementById('widthCm');
+  const heightCm = document.getElementById('heightCm');
+  const lockRatio = document.getElementById('lockRatio');
+  const tolerance = document.getElementById('tolerance');
+  const tolVal = document.getElementById('tolVal');
+  const brushSize = document.getElementById('brushSize');
+  const brushVal = document.getElementById('brushVal');
+  const fabricSelect = document.getElementById('fabricSelect');
+  const stitchSelect = document.getElementById('stitchSelect');
+  const angleDeg = document.getElementById('angleDeg');
+  const stepMm = document.getElementById('stepMm');
+  const fabricTip = document.getElementById('fabricTip');
+  const eraserToggle = document.getElementById('eraserToggle');
+  const dimInfo = document.getElementById('dimInfo');
+  const statusBox = document.getElementById('statusBox');
+
+  let aspect = 1;
+  let eraserMode = false;
+  let isDrawing = false;
+  let history = [];
+
+  fabricSelect.addEventListener('change', () => {
+    const p = FABRIC_TIPS[fabricSelect.value];
+    if (!p) return;
+    angleDeg.value = p.angle;
+    stepMm.value = p.step.toFixed(2);
+    stitchSelect.value = p.stitch;
+    fabricTip.textContent = p.tip;
+  });
+
+  function showStatus(msg, show = true) {
+    statusBox.textContent = msg;
+    statusBox.style.display = show ? 'block' : 'none';
+  }
+
+  function saveHistory() {
+    if (!canvas.width || !canvas.height) return;
+    if (history.length > 10) history.shift();
+    history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  }
+
+  function updateDimInfo() {
+    const wPx = Math.round((parseFloat(widthCm.value || 1) / 2.54) * DPI);
+    const hPx = Math.round((parseFloat(heightCm.value || 1) / 2.54) * DPI);
+    dimInfo.textContent = `خروجی: ${widthCm.value}×${heightCm.value} سانتی‌متر (${wPx}×${hPx} پیکسل در 300 DPI)`;
+  }
+
+  upload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1000;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      aspect = w / h;
+      widthCm.value = 10;
+      heightCm.value = (10 / aspect).toFixed(1);
+      history = [];
+      saveHistory();
+      updateDimInfo();
+      showStatus('', false);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+
+  widthCm.addEventListener('input', () => {
+    if (lockRatio.checked && aspect) {
+      heightCm.value = (parseFloat(widthCm.value || 1) / aspect).toFixed(1);
+    }
+    updateDimInfo();
+  });
+
+  heightCm.addEventListener('input', () => {
+    if (lockRatio.checked && aspect) {
+      widthCm.value = (parseFloat(heightCm.value || 1) * aspect).toFixed(1);
+    }
+    updateDimInfo();
+  });
+
+  tolerance.addEventListener('input', () => tolVal.textContent = tolerance.value);
+  brushSize.addEventListener('input', () => brushVal.textContent = brushSize.value);
+
+  eraserToggle.addEventListener('click', () => {
+    eraserMode = !eraserMode;
+    eraserToggle.classList.toggle('active', eraserMode);
+    eraserToggle.textContent = eraserMode ? 'پاک‌کن دستی: روشن' : 'پاک‌کن دستی: خاموش';
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    if (history.length > 1) {
+      history.pop();
+      ctx.putImageData(history[history.length - 1], 0, 0);
+    }
+  });
+
+  document.getElementById('autoBgBtn').addEventListener('click', () => {
+    if (!canvas.width) return;
+    saveHistory();
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+    const bgR = d[0], bgG = d[1], bgB = d[2];
+    const tol = parseInt(tolerance.value, 10);
+
+    for (let i = 0; i < d.length; i += 4) {
+      const dist = Math.sqrt(
+        (d[i] - bgR) ** 2 + (d[i + 1] - bgG) ** 2 + (d[i + 2] - bgB) ** 2
+      );
+      if (dist <= tol) d[i + 3] = 0;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    saveHistory();
+  });
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function startErase(e) {
+    if (!eraserMode || !canvas.width) return;
+    isDrawing = true;
+    saveHistory();
+    erase(e);
+  }
+  function erase(e) {
+    if (!isDrawing || !eraserMode) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, parseInt(brushSize.value, 10), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function endErase() { isDrawing = false; }
+
+  canvas.addEventListener('mousedown', startErase);
+  canvas.addEventListener('mousemove', erase);
+  window.addEventListener('mouseup', endErase);
+  canvas.addEventListener('touchstart', startErase, { passive: false });
+  canvas.addEventListener('touchmove', erase, { passive: false });
+  window.addEventListener('touchend', endErase);
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function downloadScaled(mode, filename) {
+    if (!canvas.width) return;
+    const wPx = Math.round((parseFloat(widthCm.value || 1) / 2.54) * DPI);
+    const hPx = Math.round((parseFloat(heightCm.value || 1) / 2.54) * DPI);
+    const out = document.createElement('canvas');
+    out.width = wPx;
+    out.height = hPx;
+    const octx = out.getContext('2d');
+    octx.drawImage(canvas, 0, 0, wPx, hPx);
+
+    if (mode === 'puff') {
+      const imgData = octx.getImageData(0, 0, wPx, hPx);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 20) {
+          d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 255;
+        } else {
+          d[i + 3] = 0;
+        }
+      }
+      octx.putImageData(imgData, 0, 0);
+    }
+
+    out.toBlob((blob) => {
+      if (blob) downloadBlob(blob, filename);
+    }, 'image/png');
+  }
+
+  document.getElementById('exportDtf').addEventListener('click', () => {
+    downloadScaled('dtf', `elmin_dtf_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
+  });
+
+  document.getElementById('exportPuff').addEventListener('click', () => {
+    downloadScaled('puff', `elmin_puff_mask_${widthCm.value}x${heightCm.value}cm_300dpi.png`);
+  });
+
+  async function sendToServer(endpoint, filename, isDst = false) {
+    if (!canvas.width) {
+      showStatus('اول یک عکس از گالری انتخاب کنید.');
+      return;
+    }
+
+    const buttons = document.querySelectorAll('#srvDtfBtn, #srvPuffBtn, #srvDstBtn');
+    buttons.forEach(b => b.disabled = true);
+    showStatus('در حال اتصال به سرور المین و پردازش فایل... لطفاً کمی صبر کنید.');
+
+    try {
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const formData = new FormData();
+      formData.append('file', blob, 'input.png');
+      formData.append('width_cm', widthCm.value || '10');
+      formData.append('height_cm', heightCm.value || '10');
+      formData.append('tolerance', tolerance.value || '35');
+
+      if (isDst) {
+        formData.append('fabric', fabricSelect.value);
+        formData.append('stitch_type', stitchSelect.value);
+        formData.append('angle_deg', angleDeg.value || '45');
+        formData.append('step_mm', stepMm.value || '0.45');
+      }
+
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!res.ok) {
+        throw new Error(`خطای سرور (${res.status})`);
+      }
+
+      const outBlob = await res.blob();
+      downloadBlob(outBlob, filename);
+      showStatus(`فایل ${filename} با موفقیت آماده و دانلود شد.`);
+    } catch (err) {
+      showStatus(`خطا در ارتباط با سرور: ${err.message}`);
+    } finally {
+      buttons.forEach(b => b.disabled = false);
+    }
+  }
+
+  document.getElementById('srvDtfBtn').addEventListener('click', () => {
+    sendToServer('/remove-bg', `elmin_server_dtf_${widthCm.value}x${heightCm.value}cm.png`);
+  });
+
+  document.getElementById('srvPuffBtn').addEventListener('click', () => {
+    sendToServer('/puff-mask', `elmin_server_puff_${widthCm.value}x${heightCm.value}cm.png`);
+  });
+
+  document.getElementById('srvDstBtn').addEventListener('click', () => {
+    sendToServer(
+      '/to-dst',
+      `elmin_${fabricSelect.value}_${stitchSelect.value}_${widthCm.value}cm.dst`,
+      true
+    );
+  });
+</script>
+</body>
+</html>
