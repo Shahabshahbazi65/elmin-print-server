@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <title>استودیو چاپ و گلدوزی المین</title>
   <style>
     :root {
@@ -27,9 +27,18 @@
       width: 100%; max-width: 520px; background: var(--card);
       border-radius: 14px; padding: 12px; border: 1px solid #2e2e2e;
     }
+    .zoom-bar {
+      display: flex; gap: 6px; align-items: center; margin-bottom: 8px;
+    }
+    .zoom-bar button {
+      min-width: 48px; flex: 0 0 auto; padding: 7px 12px; font-size: 14px;
+    }
+    .zoom-label {
+      flex: 1; text-align: center; font-size: 12px; color: var(--muted);
+    }
     .canvas-wrap {
-      width: 100%; min-height: 250px; max-height: 380px; overflow: auto;
-      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 320px; overflow: auto;
+      display: flex; align-items: flex-start; justify-content: flex-start;
       border-radius: 10px; border: 1px dashed #444;
       background-image: linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
         linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
@@ -37,8 +46,19 @@
         linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
       background-size: 16px 16px;
       background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      -webkit-overflow-scrolling: touch;
     }
-    canvas { max-width: 100%; touch-action: none; display: block; }
+    .canvas-inner {
+      margin: auto;
+      display: inline-block;
+    }
+    canvas {
+      display: block;
+      touch-action: pan-x pan-y;
+    }
+    canvas.tool-active {
+      touch-action: none;
+    }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
     .field { flex: 1; min-width: 105px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
     input[type="number"], input[type="range"], select {
@@ -50,7 +70,7 @@
       border: 1px solid #3a3a3a; background: #141414; cursor: pointer;
     }
     button, .file-btn {
-      flex: 1; min-width: 130px; padding: 11px 10px; border: none; border-radius: 10px;
+      flex: 1; min-width: 125px; padding: 11px 10px; border: none; border-radius: 10px;
       background: #2c2c2c; color: #fff; font-size: 13px; font-weight: bold;
       cursor: pointer; text-align: center;
     }
@@ -72,7 +92,7 @@
     }
     .status {
       font-size: 12px; margin-top: 8px; padding: 8px; border-radius: 8px;
-      background: #161616; color: #ffeaa7; text-align: center; display: none;
+      background: #161616; color: #ffeaa7; text-align: center; display: none; line-height: 1.5;
     }
   </style>
 </head>
@@ -80,7 +100,7 @@
 
   <div class="header">
     <h2>استودیو چاپ و گلدوزی المین</h2>
-    <p>300 DPI • تغییر رنگ طبیعی • DTF (PNG/TIFF) با لایه آخر سفید • گلدوزی DST</p>
+    <p>300 DPI • زوم • تغییر رنگ طبیعی • DTF (PNG/TIFF) با لایه آخر سفید • DST</p>
   </div>
 
   <div class="card">
@@ -94,8 +114,16 @@
   </div>
 
   <div class="card">
-    <div class="canvas-wrap">
-      <canvas id="canvas"></canvas>
+    <div class="zoom-bar">
+      <button id="zoomOutBtn">−</button>
+      <button id="zoomResetBtn">100%</button>
+      <button id="zoomInBtn">+</button>
+      <div class="zoom-label" id="zoomLabel">زوم: 100%</div>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="canvas-inner">
+        <canvas id="canvas"></canvas>
+      </div>
     </div>
     <div class="info" id="dimInfo">هنوز عکسی انتخاب نشده است</div>
     <div class="status" id="statusBox"></div>
@@ -139,7 +167,7 @@
   <div class="card">
     <strong>۳. تغییر رنگ حرفه‌ای (مثلاً چمن سبز ← قهوه‌ای / لباس سبز ← نارنجی)</strong>
     <div class="row">
-      <button id="eyedropperToggle">قطره‌چکان از روی عکس: خاموش</button>
+      <button id="eyedropperToggle">۱) قطره‌چکان از روی عکس: خاموش</button>
     </div>
     <div class="row">
       <div class="field">
@@ -151,8 +179,8 @@
         <input type="color" id="dstColor" value="#e67e22">
       </div>
       <div class="field">
-        <label>دامنه تغییر: <span id="repTolVal">65</span></label>
-        <input type="range" id="replaceTol" min="10" max="200" value="65">
+        <label>دامنه تغییر: <span id="repTolVal">75</span></label>
+        <input type="range" id="replaceTol" min="10" max="220" value="75">
       </div>
     </div>
     <div class="row">
@@ -162,7 +190,7 @@
       </label>
     </div>
     <div class="row">
-      <button id="replaceColorBtn" class="primary">تغییر رنگ انتخابی</button>
+      <button id="replaceColorBtn" class="primary">۲) تغییر رنگ انتخابی</button>
     </div>
     <div class="row" style="margin-top:10px;">
       <div class="field">
@@ -213,9 +241,10 @@
       <button id="srvBundlePuffBtn" class="purple">دانلود ZIP برجسته (Puff)</button>
     </div>
     <div class="row">
-      <button id="exportDtf" class="primary">فوری PNG رنگی</button>
-      <button id="exportWhite" class="white-btn">فوری PNG لایه سفید</button>
+      <button id="exportDtf" class="primary">ذخیره PNG رنگی</button>
+      <button id="exportWhite" class="white-btn">ذخیره PNG لایه سفید</button>
     </div>
+    <div class="info">در برنامه اندروید، فایل‌ها در پوشه <strong>Documents/Elmin</strong> ذخیره شده و پنجره اشتراک‌گذاری باز می‌شود.</div>
   </div>
 
   <div class="card">
@@ -282,7 +311,7 @@
     </div>
     <div class="stitch-box" id="stitchCountBox"></div>
     <div class="row">
-      <button id="srvDstBtn" class="purple">دانلود DST + شمارش سوزن</button>
+      <button id="srvDstBtn" class="purple">ذخیره DST + شمارش سوزن</button>
     </div>
   </div>
 
@@ -327,6 +356,8 @@
 
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const canvasWrap = document.getElementById('canvasWrap');
+  const zoomLabel = document.getElementById('zoomLabel');
   const upload = document.getElementById('upload');
   const widthCm = document.getElementById('widthCm');
   const heightCm = document.getElementById('heightCm');
@@ -371,6 +402,24 @@
   let eyedropperMode = false;
   let isDrawing = false;
   let history = [];
+  let zoom = 1;
+
+  function applyZoom() {
+    zoom = Math.max(0.5, Math.min(4, +zoom.toFixed(2)));
+    zoomLabel.textContent = `زوم: ${Math.round(zoom * 100)}%`;
+    if (!canvas.width) return;
+    const baseW = Math.max(200, canvasWrap.clientWidth - 10);
+    canvas.style.width = `${Math.round(baseW * zoom)}px`;
+    canvas.style.height = 'auto';
+  }
+
+  document.getElementById('zoomInBtn').addEventListener('click', () => { zoom += 0.35; applyZoom(); });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => { zoom -= 0.35; applyZoom(); });
+  document.getElementById('zoomResetBtn').addEventListener('click', () => { zoom = 1; applyZoom(); });
+
+  function updateToolTouchClass() {
+    canvas.classList.toggle('tool-active', eraserMode || eyedropperMode);
+  }
 
   function updateLayerTip() {
     const n = Math.max(1, Math.min(12, parseInt(dtfColors.value || '4', 10)));
@@ -473,8 +522,7 @@
     const d = imgData.data;
     const [sr, sg, sb] = hexToRgb(srcColor.value);
     const [dr, dg, db] = hexToRgb(dstColor.value);
-    const [, ds, dl] = rgbToHsl(dr, dg, db);
-    const [dh] = rgbToHsl(dr, dg, db);
+    const [dh, ds, dl] = rgbToHsl(dr, dg, db);
     const [, , sl] = rgbToHsl(sr, sg, sb);
     const tol = parseInt(replaceTol.value, 10);
     const keepShade = preserveShade.checked;
@@ -486,7 +534,6 @@
       if (dist <= tol) {
         if (keepShade) {
           const [, , pl] = rgbToHsl(d[i], d[i + 1], d[i + 2]);
-          // حفظ نسبت سایه‌روشن اصلی روی رنگ جدید
           const adjustedL = Math.max(0.05, Math.min(0.95, dl + (pl - sl) * 0.85));
           const [nr, ng, nb] = hslToRgb(dh, ds, adjustedL);
           d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
@@ -498,7 +545,7 @@
     }
     ctx.putImageData(imgData, 0, 0);
     saveHistory();
-    showStatus(changed > 0 ? 'رنگ با موفقیت جایگزین شد. اگر رنگ دیگری هم می‌خواهید دوباره بزنید.' : 'پیکسلی در این محدوده پیدا نشد؛ دامنه تغییر را کمی بیشتر کنید.');
+    showStatus(changed > 0 ? 'رنگ انتخابی با موفقیت تغییر کرد.' : 'پیکسلی در این محدوده پیدا نشد؛ دامنه تغییر را کمی بیشتر کنید.');
   });
 
   function applyFabricAndRunPreset() {
@@ -572,6 +619,8 @@
       aspect = w / h;
       widthCm.value = 10;
       heightCm.value = (10 / aspect).toFixed(1);
+      zoom = 1;
+      applyZoom();
       resetSliders();
       history = [];
       saveHistory();
@@ -599,10 +648,11 @@
     if (eraserMode) {
       eyedropperMode = false;
       eyedropperToggle.classList.remove('active');
-      eyedropperToggle.textContent = 'قطره‌چکان از روی عکس: خاموش';
+      eyedropperToggle.textContent = '۱) قطره‌چکان از روی عکس: خاموش';
     }
     eraserToggle.classList.toggle('active', eraserMode);
     eraserToggle.textContent = eraserMode ? 'پاک‌کن دستی: روشن' : 'پاک‌کن دستی: خاموش';
+    updateToolTouchClass();
   });
 
   eyedropperToggle.addEventListener('click', () => {
@@ -614,7 +664,8 @@
       showStatus('حالا دقیقاً روی رنگی از عکس (مثلاً چمن یا لباس) لمس کنید.');
     }
     eyedropperToggle.classList.toggle('active', eyedropperMode);
-    eyedropperToggle.textContent = eyedropperMode ? 'قطره‌چکان از روی عکس: روشن' : 'قطره‌چکان از روی عکس: خاموش';
+    eyedropperToggle.textContent = eyedropperMode ? '۱) قطره‌چکان از روی عکس: روشن' : '۱) قطره‌چکان از روی عکس: خاموش';
+    updateToolTouchClass();
   });
 
   document.getElementById('undoBtn').addEventListener('click', () => {
@@ -658,8 +709,9 @@
       srcColor.value = rgbToHex(px[0], px[1], px[2]);
       eyedropperMode = false;
       eyedropperToggle.classList.remove('active');
-      eyedropperToggle.textContent = 'قطره‌چکان از روی عکس: خاموش';
-      showStatus(`رنگ هدف انتخاب شد (${srcColor.value}). حالا رنگ جدید را انتخاب کنید و دکمه تغییر رنگ را بزنید.`);
+      eyedropperToggle.textContent = '۱) قطره‌چکان از روی عکس: خاموش';
+      updateToolTouchClass();
+      showStatus(`رنگ قبلی (${srcColor.value}) انتخاب شد. حالا رنگ جدید را انتخاب کنید و دکمه «۲) تغییر رنگ انتخابی» را بزنید.`);
       return;
     }
     if (!eraserMode) return;
@@ -688,13 +740,58 @@
   canvas.addEventListener('touchmove', erase, { passive: false });
   window.addEventListener('touchend', endErase);
 
-  function downloadBlob(blob, filename) {
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        resolve(res.includes(',') ? res.split(',')[1] : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveBlobFile(blob, filename) {
+    const cap = window.Capacitor;
+    const isNative = cap && cap.isNativePlatform && cap.isNativePlatform();
+    const plugins = cap && cap.Plugins ? cap.Plugins : {};
+
+    if (isNative && plugins.Filesystem) {
+      try {
+        const base64Data = await blobToBase64(blob);
+        const path = `Elmin/${filename}`;
+        const saved = await plugins.Filesystem.writeFile({
+          path,
+          data: base64Data,
+          directory: 'DOCUMENTS',
+          recursive: true,
+        });
+        showStatus(`فایل با موفقیت در پوشه Documents/Elmin ذخیره شد:\n${filename}`);
+        if (plugins.Share && saved.uri) {
+          await plugins.Share.share({
+            title: filename,
+            url: saved.uri,
+            dialogTitle: 'ارسال یا ذخیره فایل',
+          });
+        }
+        return;
+      } catch (err) {
+        showStatus(`خطا در ذخیره فایل روی گوشی: ${err.message || err}`);
+        return;
+      }
+    }
+
+    // حالت مرورگر معمولی
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showStatus(`فایل ${filename} دانلود شد.`);
   }
 
   function getExportCanvasBlob() {
@@ -732,10 +829,7 @@
     }
 
     out.toBlob((blob) => {
-      if (blob) {
-        downloadBlob(blob, filename);
-        showStatus(`فایل ${filename} دانلود شد.`);
-      }
+      if (blob) saveBlobFile(blob, filename);
     }, 'image/png');
   }
 
@@ -751,7 +845,7 @@
     if (!canvas.width) { showStatus('اول یک عکس از گالری انتخاب کنید.'); return; }
     const buttons = document.querySelectorAll('#srvBundleDtfBtn, #srvBundlePuffBtn, #srvDstBtn');
     buttons.forEach(b => b.disabled = true);
-    showStatus('در حال اتصال به سرور المین و ساخت لایه‌ها... لطفاً کمی صبر کنید.');
+    showStatus('در حال اتصال به سرور المین و ساخت فایل... لطفاً کمی صبر کنید.');
 
     try {
       const blob = await getExportCanvasBlob();
@@ -779,8 +873,7 @@
       }
 
       const outBlob = await res.blob();
-      downloadBlob(outBlob, finalName);
-      showStatus(`فایل ${finalName} با موفقیت آماده و دانلود شد.`);
+      await saveBlobFile(outBlob, finalName);
     } catch (err) {
       showStatus(`خطا در ارتباط با سرور: ${err.message}`);
     } finally {
