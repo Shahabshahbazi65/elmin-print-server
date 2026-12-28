@@ -28,18 +28,13 @@ DPI = 300
 
 
 def remove_bg_rgba(img: Image.Image, tolerance: int = 35) -> Image.Image:
-    """حذف پس‌زمینه ساده بر اساس رنگ گوشه بالا-چپ (اگر تصویر هنوز شفاف نشده باشد)."""
     rgba = img.convert("RGBA")
     arr = np.array(rgba, dtype=np.int16)
-
-    # اگر تصویر از قبل کانال شفاف دارد، تغییری نده
     if np.any(arr[:, :, 3] < 200):
         return rgba
-
     bg = arr[0, 0, :3]
     dist = np.sqrt(np.sum((arr[:, :, :3] - bg) ** 2, axis=2))
-    mask = dist <= tolerance
-    arr[mask, 3] = 0
+    arr[dist <= tolerance, 3] = 0
     return Image.fromarray(arr.astype(np.uint8), mode="RGBA")
 
 
@@ -48,12 +43,10 @@ def cm_to_px(cm: float, dpi: int = DPI) -> int:
 
 
 def apply_choke(alpha_img: Image.Image, choke_px: int) -> Image.Image:
-    """جمع کردن لبه لایه سفید به داخل برای جلوگیری از بیرون زدن سفیدی در چاپ DTF."""
     choke_px = max(0, min(10, int(choke_px)))
     if choke_px == 0:
         return alpha_img
-    size = choke_px * 2 + 1
-    return alpha_img.filter(ImageFilter.MinFilter(size))
+    return alpha_img.filter(ImageFilter.MinFilter(choke_px * 2 + 1))
 
 
 def save_layer_bytes(img: Image.Image, out_format: str) -> tuple[bytes, str]:
@@ -66,16 +59,74 @@ def save_layer_bytes(img: Image.Image, out_format: str) -> tuple[bytes, str]:
     return buf.getvalue(), "png"
 
 
+def call_gemini_image(raw_bytes: bytes, prompt: str):
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return JSONResponse(
+            status_code=500,
+            content={"error": "کلید GEMINI_API_KEY در تنظیمات Environment در Render تعریف نشده است."},
+        )
+
+    # همیشه تصویر را به PNG استاندارد تبدیل می‌کنیم تا خطای mimeType ندهد
+    try:
+        img = Image.open(BytesIO(raw_bytes)).convert("RGBA")
+        # برای جلوگیری از سنگین شدن و تایم‌اوت روی Render
+        img.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+        png_buf = BytesIO()
+        img.save(png_buf, format="PNG")
+        b64_in = base64.b64encode(png_buf.getvalue()).decode("utf-8")
+    except Exception as e:
+        return JSONResponse(status_code=400, content={"error": f"فایل تصویر نامعتبر است: {e}"})
+
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-image").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inlineData": {"mimeType": "image/png", "data": b64_in}},
+                ]
+            }
+        ],
+        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+    }
+
+    try:
+        r = requests.post(url, json=payload, timeout=90)
+        if r.status_code != 200:
+            return JSONResponse(
+                status_code=502,
+                content={"error": f"خطای Gemini API ({r.status_code}) روی مدل {model}: {r.text[:300]}"},
+            )
+
+        data = r.json()
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        for p in parts:
+            inline = p.get("inlineData") or p.get("inline_data")
+            if inline and inline.get("data"):
+                img_bytes = base64.b64decode(inline["data"])
+                return StreamingResponse(
+                    BytesIO(img_bytes),
+                    media_type=inline.get("mimeType") or inline.get("mime_type") or "image/png",
+                )
+
+        return JSONResponse(
+            status_code=502,
+            content={"error": "مدل تصویری برنگرداند. مقدار GEMINI_MODEL را در Render بررسی کنید."},
+        )
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
 @app.get("/")
 def health_check():
     return {"status": "ok", "service": "elmin-print-server"}
 
 
 @app.post("/remove-bg")
-async def remove_bg_endpoint(
-    file: UploadFile = File(...),
-    tolerance: int = Form(35),
-):
+async def remove_bg_endpoint(file: UploadFile = File(...), tolerance: int = Form(35)):
     try:
         raw = await file.read()
         img = Image.open(BytesIO(raw)).convert("RGBA")
@@ -89,21 +140,8 @@ async def remove_bg_endpoint(
 
 
 @app.post("/ai-flatten")
-async def ai_flatten_design(
-    file: UploadFile = File(...),
-):
-    """صاف و بازسازی کردن طرح روی تیشرت با Gemini API روی پس‌زمینه سفید خالص."""
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return JSONResponse(
-            status_code=500,
-            content={"error": "کلید GEMINI_API_KEY در تنظیمات Render وارد نشده است."},
-        )
-
+async def ai_flatten_design(file: UploadFile = File(...)):
     raw = await file.read()
-    b64_in = base64.b64encode(raw).decode("utf-8")
-    mime_type = file.content_type or "image/png"
-
     prompt = (
         "Extract and recreate ONLY the printed or embroidered graphic design from this garment photo. "
         "Flatten perspective completely as a straight front-facing 2D artwork. "
@@ -111,53 +149,22 @@ async def ai_flatten_design(
         "Preserve exact shapes, colors, and lettering sharply and cleanly on a solid pure white (#FFFFFF) background. "
         "Output ONLY the cleaned artwork image."
     )
+    return call_gemini_image(raw, prompt)
 
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-image")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
 
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {"inlineData": {"mimeType": mime_type, "data": b64_in}},
-                ]
-            }
-        ],
-        "generationConfig": {
-            "responseModalities": ["IMAGE", "TEXT"]
-        },
-    }
-
-    try:
-        r = requests.post(url, json=payload, timeout=90)
-        if r.status_code != 200:
-            return JSONResponse(
-                status_code=502,
-                content={"error": f"خطای Gemini API ({r.status_code}): {r.text[:250]}"},
-            )
-
-        data = r.json()
-        parts = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [])
-        )
-        for p in parts:
-            inline = p.get("inlineData") or p.get("inline_data")
-            if inline and inline.get("data"):
-                img_bytes = base64.b64decode(inline["data"])
-                return StreamingResponse(
-                    BytesIO(img_bytes),
-                    media_type=inline.get("mimeType") or inline.get("mime_type") or "image/png",
-                )
-
-        return JSONResponse(
-            status_code=502,
-            content={"error": "مدل تصویری برنگرداند. نام GEMINI_MODEL را در Render بررسی کنید."},
-        )
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+@app.post("/ai-edit")
+async def ai_edit_design(file: UploadFile = File(...), instruction: str = Form(...)):
+    raw = await file.read()
+    inst = instruction.strip()
+    if not inst:
+        return JSONResponse(status_code=400, content={"error": "لطفاً دستور ویرایش را بنویسید."})
+    prompt = (
+        "Edit this logo/graphic design accurately according to the user's instruction: "
+        f"{inst}\n"
+        "Keep the rest of the artwork, proportions, and quality clean, sharp, and suitable for printing or embroidery. "
+        "Output ONLY the edited image."
+    )
+    return call_gemini_image(raw, prompt)
 
 
 @app.post("/dtf-bundle")
@@ -171,7 +178,6 @@ async def dtf_bundle(
     out_format: str = Form("tiff"),
     choke_px: int = Form(1),
 ):
-    """ساخت پکیج ZIP شامل لایه‌های تفکیک‌شده رنگی (۱ تا N) + لایه آخر سفید خالص (N+1)."""
     try:
         raw = await file.read()
         img = Image.open(BytesIO(raw)).convert("RGBA")
@@ -182,12 +188,9 @@ async def dtf_bundle(
         img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
         arr = np.array(img, dtype=np.uint8)
-        alpha = arr[:, :, 3]
-        fg_mask = alpha > 20
-
+        fg_mask = arr[:, :, 3] > 20
         n_colors = max(1, min(12, int(color_count)))
 
-        # کوانتایز رنگ روی RGB و اعمال ماسک شفافیت اصلی
         rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
         quant = rgb_img.quantize(colors=n_colors, method=Image.Quantize.MEDIANCUT)
         q_idx = np.array(quant, dtype=np.int32)
@@ -197,11 +200,9 @@ async def dtf_bundle(
         prefix = "puff" if mode.lower().strip() == "puff" else "dtf"
 
         with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            # ذخیره فایل کامل رنگی
             full_bytes, ext = save_layer_bytes(img, out_format)
             zf.writestr(f"00_{prefix}_full_color_300dpi.{ext}", full_bytes)
 
-            # ذخیره لایه‌های تفکیک‌شده رنگی (۱ تا N)
             layer_num = 1
             for ci in range(n_colors):
                 layer_mask = fg_mask & (q_idx == ci)
@@ -219,46 +220,37 @@ async def dtf_bundle(
 
                 layer_img = Image.fromarray(layer_arr, mode="RGBA")
                 layer_bytes, ext = save_layer_bytes(layer_img, out_format)
-                hex_code = f"{r:02x}{g:02x}{b:02x}"
-                zf.writestr(f"{layer_num:02d}_{prefix}_color_{hex_code}.{ext}", layer_bytes)
+                zf.writestr(f"{layer_num:02d}_{prefix}_color_{r:02x}{g:02x}{b:02x}.{ext}", layer_bytes)
                 layer_num += 1
 
-            # لایه آخر: سفید خالص (همراه با choke برای جلوگیری از هاله سفید)
             white_alpha = Image.fromarray(np.where(fg_mask, 255, 0).astype(np.uint8), mode="L")
             white_alpha = apply_choke(white_alpha, choke_px=choke_px)
             wa_arr = np.array(white_alpha, dtype=np.uint8)
 
             white_arr = np.zeros_like(arr)
-            white_arr[:, :, 0] = 255
-            white_arr[:, :, 1] = 255
-            white_arr[:, :, 2] = 255
+            white_arr[:, :, :3] = 255
             white_arr[:, :, 3] = np.where(wa_arr > 127, 255, 0).astype(np.uint8)
 
-            white_img = Image.fromarray(white_arr, mode="RGBA")
-            white_bytes, ext = save_layer_bytes(white_img, out_format)
+            white_bytes, ext = save_layer_bytes(Image.fromarray(white_arr, mode="RGBA"), out_format)
             zf.writestr(f"{layer_num:02d}_{prefix}_WHITE_LAYER_LAST.{ext}", white_bytes)
 
         zip_buf.seek(0)
         return StreamingResponse(
             zip_buf,
             media_type="application/zip",
-            headers={
-                "Content-Disposition": f'attachment; filename="elmin_{prefix}_bundle.zip"'
-            },
+            headers={"Content-Disposition": f'attachment; filename="elmin_{prefix}_bundle.zip"'},
         )
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 
 def estimate_auto_colors(rgb: np.ndarray, fg_mask: np.ndarray, max_colors: int = 8) -> int:
-    """تخمین هوشمند تعداد رنگ/سوزن برای گلدوزی در حالت اتومات."""
     fg_pixels = rgb[fg_mask]
     if len(fg_pixels) == 0:
         return 1
-    # نمونه‌برداری سریع
     step = max(1, len(fg_pixels) // 4000)
     sample = (fg_pixels[::step] // 48) * 48
-    unique, counts = np.unique(sample, axis=0, return_counts=True)
+    _, counts = np.unique(sample, axis=0, return_counts=True)
     total = np.sum(counts)
     significant = int(np.sum(counts >= total * 0.04))
     return max(1, min(max_colors, significant))
@@ -278,17 +270,14 @@ async def to_dst(
     color_mode: str = Form("auto"),
     run_size: str = Form("low"),
 ):
-    """تبدیل تصویر به فایل واقعی گلدوزی (.dst) با تفکیک رنگ، زاویه و تراکم."""
     try:
         raw = await file.read()
         img = Image.open(BytesIO(raw)).convert("RGBA")
         img = remove_bg_rgba(img, tolerance=tolerance)
 
-        # واحد DST: هر 1 میلی‌متر = 10 واحد
         width_mm = max(5.0, float(width_cm) * 10.0)
         height_mm = max(5.0, float(height_cm) * 10.0)
 
-        # مقیاس داخلی برای محاسبه دوخت (2 پیکسل در هر میلی‌متر)
         px_per_mm = 2.0
         work_w = max(20, min(320, int(round(width_mm * px_per_mm))))
         work_h = max(20, min(320, int(round(height_mm * px_per_mm))))
@@ -299,16 +288,12 @@ async def to_dst(
         if not np.any(fg_mask):
             return JSONResponse(status_code=400, content={"error": "هیچ طرحی روی تصویر پیدا نشد."})
 
-        if color_mode == "auto":
-            n_needles = estimate_auto_colors(arr[:, :, :3], fg_mask, max_colors=8)
-        else:
-            n_needles = max(1, min(15, int(needles)))
+        n_needles = estimate_auto_colors(arr[:, :, :3], fg_mask, max_colors=8) if color_mode == "auto" else max(1, min(15, int(needles)))
 
         rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
         quant = rgb_img.quantize(colors=n_needles, method=Image.Quantize.MEDIANCUT)
         q_idx = np.array(quant, dtype=np.int32)
 
-        # تنظیم فاصله ردیف‌ها و طول بخیه بر اساس نوع دوخت و پارچه
         step_val = max(0.20, min(2.0, float(step_mm)))
         if stitch_type == "puff3d":
             step_val = min(step_val, 0.28)
@@ -324,7 +309,6 @@ async def to_dst(
         if stitch_type == "satin":
             stitch_len_mm = 4.0
 
-        # تبدیل mm به مختصات DST (10 واحد در هر mm)
         scale_x = (width_mm * 10.0) / work_w
         scale_y = (height_mm * 10.0) / work_h
 
@@ -402,7 +386,6 @@ async def to_dst(
             return JSONResponse(status_code=400, content={"error": "مسیر دوختی تولید نشد؛ اندازه طرح را بزرگ‌تر کنید."})
 
         pattern.end()
-
         out_buf = BytesIO()
         pyembroidery.write_dst(pattern, out_buf)
         out_buf.seek(0)
