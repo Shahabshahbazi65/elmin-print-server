@@ -51,6 +51,7 @@
     .canvas-inner {
       margin: auto;
       display: inline-block;
+      position: relative;
     }
     canvas {
       display: block;
@@ -58,6 +59,14 @@
     }
     canvas.tool-active {
       touch-action: none;
+    }
+    #cropRect {
+      position: absolute;
+      border: 2px dashed #00b894;
+      background: rgba(0, 184, 148, 0.2);
+      pointer-events: none;
+      display: none;
+      box-sizing: border-box;
     }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
     .field { flex: 1; min-width: 105px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
@@ -77,7 +86,7 @@
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary, .file-btn { background: var(--accent); color: #0b1f1a; }
     button.white-btn { background: #f5f6fa; color: #121212; }
-    button.blue { background: var(--blue); color: #fff; }
+    button.blue, .file-btn.blue { background: var(--blue); color: #fff; }
     button.purple { background: var(--purple); color: #fff; }
     button.orange { background: var(--orange); color: #fff; }
     button.active { outline: 2px solid var(--accent); background: #1d3b34; }
@@ -100,7 +109,7 @@
 
   <div class="header">
     <h2>استودیو چاپ و گلدوزی المین</h2>
-    <p>300 DPI • زوم • تغییر رنگ طبیعی • DTF (PNG/TIFF) با لایه آخر سفید • DST</p>
+    <p>300 DPI • دوربین و برش طرح • هوش مصنوعی • زوم • DTF • DST</p>
   </div>
 
   <div class="card">
@@ -109,7 +118,18 @@
         انتخاب عکس از گالری
         <input type="file" id="upload" accept="image/*" hidden>
       </label>
+      <label class="file-btn blue">
+        گرفتن عکس با دوربین
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+      </label>
+    </div>
+    <div class="row">
+      <button id="cropToggle">برش دور طرح (Crop): خاموش</button>
+      <button id="applyCropBtn" class="orange" style="display:none;">اعمال برش</button>
       <button id="undoBtn">بازگشت (Undo)</button>
+    </div>
+    <div class="row">
+      <button id="aiFlattenBtn" class="purple">✨ صاف و تمیز کردن طرح با جمینای (AI)</button>
     </div>
   </div>
 
@@ -123,6 +143,7 @@
     <div class="canvas-wrap" id="canvasWrap">
       <div class="canvas-inner">
         <canvas id="canvas"></canvas>
+        <div id="cropRect"></div>
       </div>
     </div>
     <div class="info" id="dimInfo">هنوز عکسی انتخاب نشده است</div>
@@ -359,6 +380,10 @@
   const canvasWrap = document.getElementById('canvasWrap');
   const zoomLabel = document.getElementById('zoomLabel');
   const upload = document.getElementById('upload');
+  const cameraInput = document.getElementById('cameraInput');
+  const cropToggle = document.getElementById('cropToggle');
+  const applyCropBtn = document.getElementById('applyCropBtn');
+  const cropRectEl = document.getElementById('cropRect');
   const widthCm = document.getElementById('widthCm');
   const heightCm = document.getElementById('heightCm');
   const lockRatio = document.getElementById('lockRatio');
@@ -400,7 +425,11 @@
   let aspect = 1;
   let eraserMode = false;
   let eyedropperMode = false;
+  let cropMode = false;
   let isDrawing = false;
+  let isCropping = false;
+  let cropStart = null;
+  let cropBox = null;
   let history = [];
   let zoom = 1;
 
@@ -411,6 +440,7 @@
     const baseW = Math.max(200, canvasWrap.clientWidth - 10);
     canvas.style.width = `${Math.round(baseW * zoom)}px`;
     canvas.style.height = 'auto';
+    clearCropSelection();
   }
 
   document.getElementById('zoomInBtn').addEventListener('click', () => { zoom += 0.35; applyZoom(); });
@@ -418,8 +448,75 @@
   document.getElementById('zoomResetBtn').addEventListener('click', () => { zoom = 1; applyZoom(); });
 
   function updateToolTouchClass() {
-    canvas.classList.toggle('tool-active', eraserMode || eyedropperMode);
+    canvas.classList.toggle('tool-active', eraserMode || eyedropperMode || cropMode);
   }
+
+  function clearCropSelection() {
+    cropStart = null;
+    cropBox = null;
+    isCropping = false;
+    cropRectEl.style.display = 'none';
+    applyCropBtn.style.display = 'none';
+  }
+
+  function disableOtherTools(except) {
+    if (except !== 'eraser' && eraserMode) {
+      eraserMode = false;
+      eraserToggle.classList.remove('active');
+      eraserToggle.textContent = 'پاک‌کن دستی: خاموش';
+    }
+    if (except !== 'eyedropper' && eyedropperMode) {
+      eyedropperMode = false;
+      eyedropperToggle.classList.remove('active');
+      eyedropperToggle.textContent = '۱) قطره‌چکان از روی عکس: خاموش';
+    }
+    if (except !== 'crop' && cropMode) {
+      cropMode = false;
+      cropToggle.classList.remove('active');
+      cropToggle.textContent = 'برش دور طرح (Crop): خاموش';
+      clearCropSelection();
+    }
+    updateToolTouchClass();
+  }
+
+  cropToggle.addEventListener('click', () => {
+    if (!canvas.width) { showStatus('اول یک عکس از گالری یا دوربین بگیرید.'); return; }
+    cropMode = !cropMode;
+    if (cropMode) {
+      disableOtherTools('crop');
+      showStatus('با انگشت دور طرح روی تیشرت کادر بکشید و سپس «اعمال برش» را بزنید.');
+    } else {
+      clearCropSelection();
+    }
+    cropToggle.classList.toggle('active', cropMode);
+    cropToggle.textContent = cropMode ? 'برش دور طرح (Crop): روشن' : 'برش دور طرح (Crop): خاموش';
+    updateToolTouchClass();
+  });
+
+  applyCropBtn.addEventListener('click', () => {
+    if (!cropBox || !canvas.width) return;
+    const { x, y, w, h } = cropBox;
+    if (w < 10 || h < 10) { showStatus('کادر برش خیلی کوچک است.'); return; }
+    saveHistory();
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    tmp.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
+    canvas.width = w; canvas.height = h;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(tmp, 0, 0);
+    aspect = w / h;
+    if (lockRatio.checked) heightCm.value = (parseFloat(widthCm.value || 10) / aspect).toFixed(1);
+    zoom = 1;
+    applyZoom();
+    saveHistory();
+    updateDimInfo();
+    cropMode = false;
+    cropToggle.classList.remove('active');
+    cropToggle.textContent = 'برش دور طرح (Crop): خاموش';
+    clearCropSelection();
+    updateToolTouchClass();
+    showStatus('برش طرح با موفقیت انجام شد. حالا می‌توانید روی دکمه هوش مصنوعی جمینای بزنید یا پس‌زمینه را پاک کنید.');
+  });
 
   function updateLayerTip() {
     const n = Math.max(1, Math.min(12, parseInt(dtfColors.value || '4', 10)));
@@ -601,12 +698,11 @@
     dimInfo.textContent = `خروجی: ${widthCm.value}×${heightCm.value} سانتی‌متر (${wPx}×${hPx} پیکسل در 300 DPI)`;
   }
 
-  upload.addEventListener('change', (e) => {
-    const file = e.target.files[0];
+  function loadImageFile(file) {
     if (!file) return;
     const img = new Image();
     img.onload = () => {
-      const maxDim = 1000;
+      const maxDim = 1200;
       let w = img.width, h = img.height;
       if (w > maxDim || h > maxDim) {
         const scale = maxDim / Math.max(w, h);
@@ -626,10 +722,14 @@
       saveHistory();
       updateDimInfo();
       stitchCountBox.style.display = 'none';
-      showStatus('', false);
+      disableOtherTools('');
+      showStatus('عکس بارگذاری شد. اگر عکس کامل تیشرت است، می‌توانید روی «برش دور طرح (Crop)» یا دکمه «✨ صاف و تمیز کردن طرح با جمینای» بزنید.');
     };
     img.src = URL.createObjectURL(file);
-  });
+  }
+
+  upload.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
+  cameraInput.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
 
   widthCm.addEventListener('input', () => {
     if (lockRatio.checked && aspect) heightCm.value = (parseFloat(widthCm.value || 1) / aspect).toFixed(1);
@@ -645,11 +745,7 @@
 
   eraserToggle.addEventListener('click', () => {
     eraserMode = !eraserMode;
-    if (eraserMode) {
-      eyedropperMode = false;
-      eyedropperToggle.classList.remove('active');
-      eyedropperToggle.textContent = '۱) قطره‌چکان از روی عکس: خاموش';
-    }
+    if (eraserMode) disableOtherTools('eraser');
     eraserToggle.classList.toggle('active', eraserMode);
     eraserToggle.textContent = eraserMode ? 'پاک‌کن دستی: روشن' : 'پاک‌کن دستی: خاموش';
     updateToolTouchClass();
@@ -658,9 +754,7 @@
   eyedropperToggle.addEventListener('click', () => {
     eyedropperMode = !eyedropperMode;
     if (eyedropperMode) {
-      eraserMode = false;
-      eraserToggle.classList.remove('active');
-      eraserToggle.textContent = 'پاک‌کن دستی: خاموش';
+      disableOtherTools('eyedropper');
       showStatus('حالا دقیقاً روی رنگی از عکس (مثلاً چمن یا لباس) لمس کنید.');
     }
     eyedropperToggle.classList.toggle('active', eyedropperMode);
@@ -671,7 +765,13 @@
   document.getElementById('undoBtn').addEventListener('click', () => {
     if (history.length > 1) {
       history.pop();
-      ctx.putImageData(history[history.length - 1], 0, 0);
+      const prev = history[history.length - 1];
+      canvas.width = prev.width;
+      canvas.height = prev.height;
+      ctx.putImageData(prev, 0, 0);
+      aspect = prev.width / prev.height;
+      updateDimInfo();
+      applyZoom();
     }
   });
 
@@ -696,12 +796,26 @@
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
       x: Math.max(0, Math.min(canvas.width - 1, (clientX - rect.left) * (canvas.width / rect.width))),
-      y: Math.max(0, Math.min(canvas.height - 1, (clientY - rect.top) * (canvas.height / rect.height)))
+      y: Math.max(0, Math.min(canvas.height - 1, (clientY - rect.top) * (canvas.height / rect.height))),
+      dispX: Math.max(0, Math.min(rect.width, clientX - rect.left)),
+      dispY: Math.max(0, Math.min(rect.height, clientY - rect.top))
     };
   }
 
   function handleCanvasStart(e) {
     if (!canvas.width) return;
+    if (cropMode) {
+      e.preventDefault();
+      isCropping = true;
+      cropStart = getPos(e);
+      cropRectEl.style.display = 'block';
+      cropRectEl.style.left = `${cropStart.dispX}px`;
+      cropRectEl.style.top = `${cropStart.dispY}px`;
+      cropRectEl.style.width = '0px';
+      cropRectEl.style.height = '0px';
+      applyCropBtn.style.display = 'none';
+      return;
+    }
     if (eyedropperMode) {
       e.preventDefault();
       const p = getPos(e);
@@ -720,6 +834,29 @@
     erase(e);
   }
 
+  function handleCanvasMove(e) {
+    if (cropMode && isCropping && cropStart) {
+      e.preventDefault();
+      const cur = getPos(e);
+      const left = Math.min(cropStart.dispX, cur.dispX);
+      const top = Math.min(cropStart.dispY, cur.dispY);
+      const width = Math.abs(cur.dispX - cropStart.dispX);
+      const height = Math.abs(cur.dispY - cropStart.dispY);
+      cropRectEl.style.left = `${left}px`;
+      cropRectEl.style.top = `${top}px`;
+      cropRectEl.style.width = `${width}px`;
+      cropRectEl.style.height = `${height}px`;
+      cropBox = {
+        x: Math.round(Math.min(cropStart.x, cur.x)),
+        y: Math.round(Math.min(cropStart.y, cur.y)),
+        w: Math.round(Math.abs(cur.x - cropStart.x)),
+        h: Math.round(Math.abs(cur.y - cropStart.y))
+      };
+      return;
+    }
+    erase(e);
+  }
+
   function erase(e) {
     if (!isDrawing || !eraserMode) return;
     e.preventDefault();
@@ -731,14 +868,23 @@
     ctx.fill();
     ctx.restore();
   }
-  function endErase() { isDrawing = false; }
+
+  function handleCanvasEnd() {
+    if (isCropping) {
+      isCropping = false;
+      if (cropBox && cropBox.w >= 10 && cropBox.h >= 10) {
+        applyCropBtn.style.display = 'inline-block';
+      }
+    }
+    isDrawing = false;
+  }
 
   canvas.addEventListener('mousedown', handleCanvasStart);
-  canvas.addEventListener('mousemove', erase);
-  window.addEventListener('mouseup', endErase);
+  canvas.addEventListener('mousemove', handleCanvasMove);
+  window.addEventListener('mouseup', handleCanvasEnd);
   canvas.addEventListener('touchstart', handleCanvasStart, { passive: false });
-  canvas.addEventListener('touchmove', erase, { passive: false });
-  window.addEventListener('touchend', endErase);
+  canvas.addEventListener('touchmove', handleCanvasMove, { passive: false });
+  window.addEventListener('touchend', handleCanvasEnd);
 
   function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
@@ -916,6 +1062,55 @@
       true
     );
   });
+
+  const aiFlattenBtn = document.getElementById('aiFlattenBtn');
+  if (aiFlattenBtn) {
+    aiFlattenBtn.addEventListener('click', async () => {
+      if (!canvas.width) {
+        showStatus('اول یک عکس از گالری یا دوربین بگیرید.');
+        return;
+      }
+      aiFlattenBtn.disabled = true;
+      showStatus('در حال صاف و بازسازی کردن طرح با هوش مصنوعی جمینای... لطفاً ۱۰ تا ۳۰ ثانیه صبر کنید.');
+      try {
+        const blob = await getExportCanvasBlob();
+        const formData = new FormData();
+        formData.append('file', blob, 'garment.png');
+
+        const res = await fetch(`${API_BASE}/ai-flatten`, { method: 'POST', body: formData });
+        if (!res.ok) {
+          let errMsg = `خطای سرور (${res.status})`;
+          try {
+            const j = await res.json();
+            if (j.error) errMsg = j.error;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
+
+        const outBlob = await res.blob();
+        const img = new Image();
+        img.onload = () => {
+          saveHistory();
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.clearRect(0, 0, img.width, img.height);
+          ctx.drawImage(img, 0, 0);
+          aspect = img.width / img.height;
+          if (lockRatio.checked) heightCm.value = (parseFloat(widthCm.value || 10) / aspect).toFixed(1);
+          zoom = 1;
+          applyZoom();
+          updateDimInfo();
+          saveHistory();
+          showStatus('طرح با موفقیت صاف و تمیز شد! حالا روی «حذف اتومات پس‌زمینه» بزنید و خروجی DTF یا DST بگیرید.');
+        };
+        img.src = URL.createObjectURL(outBlob);
+      } catch (err) {
+        showStatus(`خطا در صاف کردن با هوش مصنوعی: ${err.message}`);
+      } finally {
+        aiFlattenBtn.disabled = false;
+      }
+    });
+  }
 </script>
 </body>
 </html>
