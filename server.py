@@ -263,7 +263,6 @@ def estimate_auto_colors(rgb: np.ndarray, fg_mask: np.ndarray, max_colors: int =
 
 
 def auto_detect_stitch_type(fg_mask: np.ndarray) -> str:
-    """تشخیص خودکار سطح پهن (tatami) یا خطی/لوگو/نوشته (satin)."""
     total_fg = int(np.sum(fg_mask))
     if total_fg == 0:
         return "tatami"
@@ -353,12 +352,20 @@ async def to_dst(
                     length = math.hypot(x1 - x0, y1 - y0)
                     steps = max(1, int(math.ceil(length / step_px)))
                     if idx == 0:
-                        pattern.jump_abs(int(round(x0 * scale_x)), int(round(y0 * scale_y)))
+                        pattern.add_stitch_absolute(
+                            pyembroidery.JUMP,
+                            int(round(x0 * scale_x)),
+                            int(round(y0 * scale_y)),
+                        )
                     for s in range(steps + 1):
                         t = s / steps
                         px = x0 + (x1 - x0) * t
                         py = y0 + (y1 - y0) * t
-                        pattern.stitch_abs(int(round(px * scale_x)), int(round(py * scale_y)))
+                        pattern.add_stitch_absolute(
+                            pyembroidery.STITCH,
+                            int(round(px * scale_x)),
+                            int(round(py * scale_y)),
+                        )
                         total_stitches += 1
 
             add_outline(step_px=4.0)
@@ -383,7 +390,11 @@ async def to_dst(
                     side = half_w_px if s % 2 == 0 else -half_w_px
                     sx = cx_p + nx * side
                     sy = cy_p + ny * side
-                    pattern.stitch_abs(int(round(sx * scale_x)), int(round(sy * scale_y)))
+                    pattern.add_stitch_absolute(
+                        pyembroidery.STITCH,
+                        int(round(sx * scale_x)),
+                        int(round(sy * scale_y)),
+                    )
                     total_stitches += 1
         else:
             n_needles = (
@@ -441,12 +452,20 @@ async def to_dst(
                     for (x0, y0), (x1, y1) in runs:
                         length = math.hypot(x1 - x0, y1 - y0)
                         steps = max(1, int(math.ceil(length / seg_step_px)))
-                        pattern.jump_abs(int(round(x0 * scale_x)), int(round(y0 * scale_y)))
+                        pattern.add_stitch_absolute(
+                            pyembroidery.JUMP,
+                            int(round(x0 * scale_x)),
+                            int(round(y0 * scale_y)),
+                        )
                         for s in range(steps + 1):
                             t = s / steps
                             px = x0 + (x1 - x0) * t
                             py = y0 + (y1 - y0) * t
-                            pattern.stitch_abs(int(round(px * scale_x)), int(round(py * scale_y)))
+                            pattern.add_stitch_absolute(
+                                pyembroidery.STITCH,
+                                int(round(px * scale_x)),
+                                int(round(py * scale_y)),
+                            )
                             total_stitches += 1
 
                     row_idx += 1
