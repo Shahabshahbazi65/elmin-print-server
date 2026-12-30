@@ -263,12 +263,15 @@
 
     <!-- تب گلدوزی -->
     <div class="card hidden" id="tab-emb">
-      <label for="embFabric">نوع پارچه تابستانی</label>
+      <label for="embFabric">نوع پارچه</label>
       <select id="embFabric">
         <option value="jersey_30">پنبه یکرو ۳۰ (تیشرت)</option>
         <option value="jersey_28">پنبه یکرو ۲۸ (تیشرت)</option>
         <option value="lycra_30">پنبه یکرو لاکرا ۳۰ (شلوار)</option>
         <option value="lycra_28">پنبه یکرو لاکرا ۲۸ (شلوار)</option>
+        <option value="interlock">پنبه دورو (Interlock)</option>
+        <option value="dors_2">دورس دو نخ</option>
+        <option value="dors_3">دورس سه نخ (ضخیم)</option>
       </select>
 
       <div class="row">
@@ -331,7 +334,7 @@
     let hasImage = false;
     let originalDataUrl = null;
     let historyStack = [];
-    let activeTool = "fill"; // fill | brush | erase
+    let activeTool = "fill";
     let isDrawing = false;
     let aspectRatio = 1;
 
@@ -373,7 +376,6 @@
       }
     });
 
-    // تب‌ها
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -385,7 +387,6 @@
       });
     });
 
-    // ابزارها
     function setTool(t) {
       activeTool = t;
       [["toolFill","fill"],["toolBrush","brush"],["toolErase","erase"]].forEach(([id, name]) => {
@@ -468,7 +469,6 @@
       return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
     }
 
-    // تغییر رنگ موضعی متصل (فقط همان فلفل یا حرفی که لمس می‌کنید)
     function floodFill(startX, startY, fillRgb, tol) {
       const w = canvas.width, h = canvas.height;
       if (startX < 0 || startY < 0 || startX >= w || startY >= h) return;
@@ -494,7 +494,6 @@
         const db = data[i+2] - tb;
         if (data[i+3] < 20 || (dr*dr + dg*dg + db*db) > tolSq) continue;
         visited[p] = 1;
-        // حفظ سایه‌روشن طبیعی (مخصوصاً برای فلفل‌ها)
         const lum = (data[i]*0.299 + data[i+1]*0.587 + data[i+2]*0.114) / Math.max(20, (tr*0.299 + tg*0.587 + tb*0.114));
         const factor = Math.max(0.35, Math.min(1.45, lum));
         data[i] = Math.min(255, Math.round(fillRgb[0] * factor));
@@ -552,7 +551,6 @@
     canvas.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onEnd);
 
-    // افزودن متن صاف یا هلالی
     document.getElementById("btnApplyText").addEventListener("click", () => {
       if (!hasImage) return setStatus("ابتدا یک عکس انتخاب کنید.");
       const txt = document.getElementById("customText").value;
@@ -648,7 +646,6 @@
       canvas.toBlob((b) => saveFile(b, `elmin-edited-${Date.now()}.png`), "image/png");
     };
 
-    // DTF
     document.getElementById("btnDtf").addEventListener("click", async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال آماده‌سازی فایل DTF 300DPI...");
@@ -667,7 +664,6 @@
       }
     });
 
-    // آنالیز گلدوزی
     document.getElementById("btnAnalyze").addEventListener("click", async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال آنالیز طرح...");
@@ -691,6 +687,9 @@
           `پارچه: ${data.fabric}\n` +
           `ابعاد: ${data.width_cm} × ${data.height_cm} سانتی‌متر\n` +
           `تراکم: ${data.density_mm} میلی‌متر | جبران کشش: ${data.pull_comp_mm} میلی‌متر\n` +
+          `زیرسازی (آندرلی): ${data.underlay}\n` +
+          `لایی پیشنهادی: ${data.stabilizer}\n` +
+          `سوزن پیشنهادی: ${data.needle}\n` +
           `تعداد سوزن/رنگ: ${data.needle_count} | تکه‌دوزی: ${data.applique ? "فعال" : "غیرفعال"}`
         );
       } catch (err) {
@@ -698,7 +697,6 @@
       }
     });
 
-    // تولید DST
     document.getElementById("btnDst").addEventListener("click", async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال تولید فایل گلدوزی (DST)...");
@@ -720,7 +718,6 @@
       }
     });
 
-    // صاف کردن طرح
     document.getElementById("btnFlatten").addEventListener("click", async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال صاف کردن و تمیزکاری طرح...");
@@ -738,7 +735,6 @@
       }
     });
 
-    // ویرایش AI
     document.getElementById("btnAiEdit").addEventListener("click", async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       const instruction = document.getElementById("aiPrompt").value.trim();
