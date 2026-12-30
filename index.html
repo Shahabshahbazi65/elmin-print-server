@@ -6,9 +6,10 @@
   <title>استودیو چاپ و گلدوزی المین</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
+      --bg: #0b0f19;
+      --panel: #151c2c;
+      --panel2: #1e293b;
+      --border: #2b384e;
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #3b82f6;
@@ -16,98 +17,66 @@
       --warn: #f59e0b;
       --danger: #ef4444;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Tahoma, sans-serif; }
-    body {
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, Tahoma, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
       margin: 0;
-      padding: 12px;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    .container { max-width: 580px; margin: 0 auto; }
-    h1 { font-size: 1.15rem; text-align: center; margin: 6px 0 12px; }
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+    .topbar {
+      height: 50px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      flex-shrink: 0;
       gap: 6px;
-      margin-bottom: 12px;
     }
-    .tab-btn {
-      background: var(--card);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 9px 4px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
+    .topbar .brand {
+      font-size: 0.85rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .tab-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .hidden { display: none !important; }
-    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 8px 0 4px; }
-    input[type="text"], input[type="number"], select, textarea {
-      width: 100%;
-      padding: 9px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #0f172a;
+    .top-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn {
+      background: var(--panel2);
       color: var(--text);
-      font-size: 0.9rem;
-    }
-    input[type="color"] {
-      width: 100%;
-      height: 38px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: #0f172a;
-      padding: 2px;
-    }
-    input[type="range"] { width: 100%; accent-color: var(--primary); }
-    textarea { min-height: 70px; resize: vertical; }
-    .btn {
-      width: 100%;
-      padding: 10px;
-      border: none;
-      border-radius: 10px;
-      font-size: 0.88rem;
+      padding: 6px 8px;
+      font-size: 0.78rem;
       font-weight: 700;
-      color: #fff;
-      background: var(--primary);
       cursor: pointer;
-      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
     }
-    .btn.green { background: var(--accent); }
-    .btn.orange { background: var(--warn); color: #111827; }
-    .btn.gray { background: #334155; }
-    .btn.red { background: var(--danger); }
-    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
-    .btn-row .btn { margin-top: 0; font-size: 0.76rem; padding: 8px 4px; }
-    .btn-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
-    .btn-row-4 .btn { margin-top: 0; font-size: 0.73rem; padding: 7px 2px; }
-    .btn.active-tool { outline: 2px solid #fff; background: #2563eb; }
+    .icon-btn.green { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .icon-btn.blue { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-    .preview-box {
+    .workspace {
+      flex: 1;
       position: relative;
-      background: repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%) 50% / 16px 16px;
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-      height: 310px;
+      background: repeating-conic-gradient(#131b2c 0% 25%, #0b0f19 0% 50%) 50% / 16px 16px;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      margin-top: 8px;
       touch-action: none;
     }
     #stageWrap {
@@ -116,10 +85,10 @@
       will-change: transform;
     }
     canvas {
-      max-width: 100%;
-      max-height: 295px;
-      border-radius: 4px;
+      max-width: 96vw;
+      max-height: 100%;
       display: block;
+      border-radius: 4px;
     }
     #overlayCanvas {
       position: absolute;
@@ -128,241 +97,353 @@
       height: 100%;
       pointer-events: none;
     }
-    .zoom-bar {
+    .empty-state { text-align: center; padding: 16px; color: var(--muted); }
+    .empty-state .upload-big {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 22px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .floating-zoom {
+      position: absolute;
+      top: 8px;
+      left: 8px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-top: 6px;
-    }
-    .zoom-bar .btn { margin-top: 0; padding: 6px 8px; font-size: 0.8rem; width: auto; flex: 1; }
-    .zoom-label { font-size: 0.8rem; color: var(--muted); min-width: 48px; text-align: center; }
-
-    .row { display: flex; gap: 8px; }
-    .row > div { flex: 1; }
-    .status {
-      font-size: 0.82rem;
-      margin-top: 8px;
-      padding: 10px;
-      border-radius: 10px;
-      background: #0b1220;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.85);
       border: 1px solid var(--border);
-      white-space: pre-wrap;
-      line-height: 1.5;
+      padding: 3px 5px;
+      border-radius: 10px;
+      backdrop-filter: blur(6px);
+      z-index: 10;
     }
-    .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.4);
-    }
-    .checkbox-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 0.86rem;
+    .floating-zoom button {
+      background: transparent;
+      border: none;
       color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 3px 6px;
+      cursor: pointer;
     }
-    .checkbox-line input { width: auto; }
+    .floating-zoom span { font-size: 0.72rem; color: var(--muted); min-width: 34px; text-align: center; }
+
+    .toast {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.74rem;
+      max-width: 92%;
+      text-align: center;
+      white-space: pre-wrap;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .drawer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      flex-shrink: 0;
+      max-height: 36dvh;
+      overflow-y: auto;
+    }
+    .hidden { display: none !important; }
+    .h-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    .pill-btn {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .pill-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .pill-btn.green { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pill-btn.orange { background: var(--warn); border-color: var(--warn); color: #111827; }
+    .pill-btn.red { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .field label { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 2px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b0f19;
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+    input[type="color"] {
+      width: 100%;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0b0f19;
+      padding: 1px;
+    }
+    input[type="range"] { width: 100%; height: 20px; accent-color: var(--primary); }
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      color: var(--text);
+      margin-top: 4px;
+    }
+    .swatches { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+    .swatch { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.4); }
+
+    .bottom-nav {
+      height: 54px;
+      background: #0f172a;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      flex-shrink: 0;
+    }
+    .nav-item {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-item .ico { font-size: 1.05rem; line-height: 1; }
+    .nav-item.active { color: #60a5fa; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>استودیو چاپ و گلدوزی المین</h1>
+  <input id="imageInput" type="file" accept="image/*" class="hidden" />
 
-    <div class="card">
-      <label for="imageInput">انتخاب عکس / طرح</label>
-      <input id="imageInput" type="file" accept="image/*" />
-      <div class="preview-box" id="previewBox">
-        <div id="stageWrap" class="hidden">
-          <canvas id="editorCanvas"></canvas>
-          <canvas id="overlayCanvas"></canvas>
-        </div>
-        <span id="emptyHint" style="color: var(--muted); font-size: 0.85rem;">هنوز عکسی انتخاب نشده است</span>
-      </div>
+  <header class="topbar">
+    <div class="brand">المین استودیو</div>
+    <div class="top-actions">
+      <button class="icon-btn blue" id="btnPickTop">📁 عکس</button>
+      <button class="icon-btn" id="btnUndo" title="بازگشت">↩</button>
+      <button class="icon-btn" id="btnReset" title="عکس اصلی">🔄</button>
+      <button class="icon-btn green" id="btnSaveImg">💾 ذخیره</button>
+    </div>
+  </header>
 
-      <div class="zoom-bar">
-        <button class="btn gray" id="btnZoomOut">➖ کوچک</button>
-        <span class="zoom-label" id="zoomLabel">100%</span>
-        <button class="btn gray" id="btnZoomIn">➕ زوم</button>
-        <button class="btn gray" id="btnZoomReset">↺ 100%</button>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn gray" id="btnUndo">↩ بازگشت</button>
-        <button class="btn gray" id="btnReset">🔄 عکس اصلی</button>
-        <button class="btn green" id="btnSaveImg">💾 ذخیره تصویر</button>
-      </div>
+  <main class="workspace" id="previewBox">
+    <div class="floating-zoom hidden" id="zoomBar">
+      <button id="btnZoomOut">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="btnZoomIn">+</button>
+      <button id="btnZoomReset">↺</button>
     </div>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="edit">ویرایش دقیق</button>
-      <button class="tab-btn" data-tab="dtf">چاپ DTF</button>
-      <button class="tab-btn" data-tab="emb">گلدوزی DST</button>
-      <button class="tab-btn" data-tab="ai">هوش مصنوعی</button>
+    <div id="stageWrap" class="hidden">
+      <canvas id="editorCanvas"></canvas>
+      <canvas id="overlayCanvas"></canvas>
     </div>
 
-    <!-- تب ویرایش دقیق -->
-    <div class="card" id="tab-edit">
-      <label>ابزار لمس روی عکس (زوم با دو انگشت هم فعال است)</label>
-      <div class="btn-row">
-        <button class="btn active-tool" id="toolFill">🪣 تغییر رنگ</button>
-        <button class="btn gray" id="toolBrush">🖌 قلم رنگ</button>
-        <button class="btn gray" id="toolErase">🧹 پاک‌کن متن</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn gray" id="toolPan">✋ زوم/جابه‌جایی</button>
-        <button class="btn gray" id="toolCrop">✂️ برش (Crop)</button>
-        <button class="btn gray" id="toolMoveText">✥ جابه‌جایی متن</button>
-      </div>
+    <div class="empty-state" id="emptyHint">
+      <button class="upload-big" id="btnPickCenter">📁 انتخاب عکس یا طرح</button>
+      <div style="font-size:0.78rem;">ویرایش، برش، DTF و گلدوزی در یک صفحه</div>
+    </div>
 
-      <!-- دکمه‌های تایید/لغو برش -->
-      <div id="cropActions" class="btn-row hidden" style="grid-template-columns: 1fr 1fr;">
-        <button class="btn green" id="btnApplyCrop">✅ اعمال برش</button>
-        <button class="btn red" id="btnCancelCrop">✖ لغو برش</button>
-      </div>
+    <div class="toast" id="statusBox">آماده دریافت طرح...</div>
+  </main>
 
-      <div class="row">
-        <div>
-          <label for="paintColor">رنگ انتخابی</label>
+  <section class="drawer">
+    <!-- رنگ و قلم -->
+    <div id="panel-color">
+      <div class="h-scroll">
+        <button class="pill-btn active" id="toolFill">🪣 تغییر رنگ لمسی</button>
+        <button class="pill-btn" id="toolBrush">🖌 قلم رنگ</button>
+        <button class="pill-btn" id="toolErase">🧹 پاک‌کن</button>
+        <button class="pill-btn" id="toolPan">✋ زوم/حرکت</button>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label>رنگ</label>
           <input id="paintColor" type="color" value="#00c853" />
         </div>
-        <div>
-          <label for="fillTol">حساسیت تغییر رنگ (<span id="tolVal">55</span>)</label>
+        <div class="field">
+          <label>حساسیت (<span id="tolVal">55</span>)</label>
           <input id="fillTol" type="range" min="10" max="130" value="55" />
         </div>
+        <div class="field">
+          <label>سایز (<span id="brushVal">24</span>)</label>
+          <input id="brushSize" type="range" min="4" max="80" value="24" />
+        </div>
       </div>
+    </div>
 
-      <label for="brushSize">اندازه قلم / پاک‌کن (<span id="brushVal">24</span>px)</label>
-      <input id="brushSize" type="range" min="4" max="80" value="24" />
-
-      <hr style="border-color: var(--border); margin: 12px 0;" />
-
-      <label for="customText">متن جدید روی طرح (به‌صورت زنده نمایش داده می‌شود، با انگشت جابه‌جا کنید)</label>
-      <input id="customText" type="text" placeholder="مثال: Spice It Up یا نام برند..." />
-
-      <div class="row">
-        <div>
-          <label for="textColor">رنگ متن</label>
+    <!-- متن زنده -->
+    <div id="panel-text" class="hidden">
+      <div class="grid-2" style="grid-template-columns: 2fr 1fr;">
+        <div class="field">
+          <input id="customText" type="text" placeholder="متن را بنویسید و روی عکس بکشید..." />
+        </div>
+        <button class="pill-btn green" id="btnApplyText">✅ تثبیت</button>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label>رنگ</label>
           <input id="textColor" type="color" value="#1e3a8a" />
         </div>
-        <div>
-          <label for="textFont">نوع فونت</label>
+        <div class="field">
+          <label>فونت</label>
           <select id="textFont">
-            <option value="Arial Black, sans-serif">ضخیم مدرن</option>
-            <option value="Tahoma, sans-serif">ساده / فارسی تاهوما</option>
-            <option value="Georgia, serif">کلاسیک (Serif)</option>
-            <option value="Impact, sans-serif">پوستری (Impact)</option>
-            <option value="Courier New, monospace">تایپی</option>
+            <option value="Arial Black, sans-serif">مدرن ضخیم</option>
+            <option value="Tahoma, sans-serif">فارسی تاهوما</option>
+            <option value="Georgia, serif">کلاسیک</option>
+            <option value="Impact, sans-serif">پوستری</option>
           </select>
         </div>
+        <div class="field">
+          <label>حذف</label>
+          <button class="pill-btn red" style="width:100%;" id="btnClearText">پاک کردن</button>
+        </div>
       </div>
-
-      <div class="row">
-        <div>
-          <label for="textSize">اندازه (<span id="tSizeVal">48</span>px)</label>
+      <div class="grid-2">
+        <div class="field">
+          <label>اندازه (<span id="tSizeVal">48</span>)</label>
           <input id="textSize" type="range" min="14" max="160" value="48" />
         </div>
-        <div>
-          <label for="textArc">هلالی کردن (<span id="tArcVal">0</span>)</label>
+        <div class="field">
+          <label>هلالی (<span id="tArcVal">0</span>)</label>
           <input id="textArc" type="range" min="-100" max="100" value="0" />
         </div>
       </div>
+    </div>
 
-      <div class="row">
-        <div>
-          <button class="btn green" id="btnApplyText">✅ تثبیت متن روی طرح</button>
-        </div>
-        <div>
-          <button class="btn gray" id="btnClearText">پاک کردن پیش‌نمایش متن</button>
-        </div>
+    <!-- برش -->
+    <div id="panel-crop" class="hidden">
+      <div style="font-size:0.74rem; color:var(--muted); margin-bottom:6px;">
+        با انگشت دور بخش دلخواه عکس کادر بکشید و «اعمال برش» را بزنید.
+      </div>
+      <div class="grid-2">
+        <button class="pill-btn green" id="btnApplyCrop">✅ اعمال برش</button>
+        <button class="pill-btn red" id="btnCancelCrop">✖ لغو برش</button>
       </div>
     </div>
 
-    <!-- تب DTF -->
-    <div class="card hidden" id="tab-dtf">
-      <div class="row">
-        <div>
-          <label for="dtfWidth">عرض چاپ (سانتی‌متر)</label>
+    <!-- DTF ساده، برجسته و گلدوزی‌نما با پیش‌نمایش -->
+    <div id="panel-dtf" class="hidden">
+      <div class="grid-3">
+        <div class="field">
+          <label>نوع چاپ</label>
+          <select id="dtfType">
+            <option value="standard">DTF ساده</option>
+            <option value="raised">DTF برجسته 3D</option>
+            <option value="embroidery">DTF گلدوزی‌نما</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>عرض (cm)</label>
           <input id="dtfWidth" type="number" step="0.5" min="2" max="60" value="30" />
         </div>
-        <div>
-          <label for="dtfHeight">ارتفاع چاپ (سانتی‌متر)</label>
+        <div class="field">
+          <label>ارتفاع (cm)</label>
           <input id="dtfHeight" type="number" step="0.5" min="2" max="80" value="30" />
         </div>
       </div>
-      <label class="checkbox-line">
-        <input id="dtfLockRatio" type="checkbox" checked />
-        قفل تناسب عرض و ارتفاع
-      </label>
-      <label class="checkbox-line">
-        <input id="dtfRemoveBg" type="checkbox" checked />
-        حذف خودکار پس‌زمینه
-      </label>
-      <button class="btn green" id="btnDtf">آماده‌سازی و ذخیره PNG 300DPI</button>
+      <div id="dtfRaisedBox" class="field hidden" style="margin-top:4px;">
+        <label id="dtfLevelLabel">شدت افکت / برجستگی (<span id="embossVal">2</span>)</label>
+        <input id="dtfEmbossLevel" type="range" min="1" max="3" step="1" value="2" />
+      </div>
+      <div class="grid-3" style="align-items:center; margin-top:6px;">
+        <div>
+          <label class="check-inline"><input id="dtfLockRatio" type="checkbox" checked /> قفل تناسب</label>
+          <label class="check-inline"><input id="dtfRemoveBg" type="checkbox" checked /> حذف زمینه</label>
+        </div>
+        <button class="pill-btn active" id="btnDtfPreview">👁 پیش‌نمایش</button>
+        <button class="pill-btn green" id="btnDtf">⬇ ذخیره 300DPI</button>
+      </div>
     </div>
 
-    <!-- تب گلدوزی -->
-    <div class="card hidden" id="tab-emb">
-      <label for="embFabric">نوع پارچه</label>
-      <select id="embFabric">
-        <option value="jersey_30">پنبه یکرو ۳۰ (تیشرت)</option>
-        <option value="jersey_28">پنبه یکرو ۲۸ (تیشرت)</option>
-        <option value="lycra_30">پنبه یکرو لاکرا ۳۰ (شلوار)</option>
-        <option value="lycra_28">پنبه یکرو لاکرا ۲۸ (شلوار)</option>
-        <option value="interlock">پنبه دورو (Interlock)</option>
-        <option value="dors_2">دورس دو نخ</option>
-        <option value="dors_3">دورس سه نخ (ضخیم)</option>
-      </select>
-
-      <div class="row">
-        <div>
-          <label for="embWidth">عرض گلدوزی (cm)</label>
+    <!-- گلدوزی DST -->
+    <div id="panel-emb" class="hidden">
+      <div class="grid-3">
+        <div class="field">
+          <label>پارچه</label>
+          <select id="embFabric">
+            <option value="jersey_30">یکرو ۳۰</option>
+            <option value="jersey_28">یکرو ۲۸</option>
+            <option value="lycra_30">لاکرا ۳۰</option>
+            <option value="lycra_28">لاکرا ۲۸</option>
+            <option value="interlock">پنبه دورو</option>
+            <option value="dors_2">دورس ۲ نخ</option>
+            <option value="dors_3">دورس ۳ نخ</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>عرض (cm)</label>
           <input id="embWidth" type="number" step="0.5" min="2" max="40" value="10" />
         </div>
-        <div>
-          <label for="embHeight">ارتفاع گلدوزی (cm)</label>
+        <div class="field">
+          <label>ارتفاع (cm)</label>
           <input id="embHeight" type="number" step="0.5" min="2" max="40" value="10" />
         </div>
       </div>
-
-      <div class="row">
-        <div>
-          <label for="embColors">تعداد سوزن/رنگ</label>
+      <div class="grid-3" style="align-items:end;">
+        <div class="field">
+          <label>سوزن/رنگ</label>
           <input id="embColors" type="number" min="1" max="12" value="6" />
         </div>
-        <div>
-          <label for="embMode">نوع دوخت</label>
+        <div class="field">
+          <label>دوخت</label>
           <select id="embMode">
-            <option value="auto">هوشمند (ساتن/تاتامی)</option>
+            <option value="auto">هوشمند</option>
             <option value="satin">ساتن</option>
             <option value="tatami">تاتامی</option>
           </select>
         </div>
+        <label class="check-inline" style="padding-bottom:6px;"><input id="embApplique" type="checkbox" /> اپلیکه</label>
       </div>
-
-      <label class="checkbox-line">
-        <input id="embApplique" type="checkbox" />
-        حالت تکه‌دوزی (اپلیکه) با توقف خودکار چندمرحله‌ای
-      </label>
-
-      <button class="btn" id="btnAnalyze">آنالیز طرح و رنگ‌های نخ</button>
-      <button class="btn green" id="btnDst">تولید و ذخیره فایل گلدوزی (DST)</button>
+      <div class="grid-2">
+        <button class="pill-btn active" id="btnAnalyze">آنالیز و پیشنهاد لایی</button>
+        <button class="pill-btn green" id="btnDst">⬇ تولید DST</button>
+      </div>
       <div class="swatches" id="swatchBox"></div>
     </div>
 
-    <!-- تب هوش مصنوعی -->
-    <div class="card hidden" id="tab-ai">
-      <button class="btn orange" id="btnFlatten">صاف کردن طرح روی زمینه سفید (AI / داخلی)</button>
-      <label for="aiPrompt">دستور ویرایش (فارسی یا انگلیسی)</label>
-      <textarea id="aiPrompt" placeholder="مثال: رنگ فلفل سمت چپ را زرد کن"></textarea>
-      <button class="btn" id="btnAiEdit">اجرای دستور ویرایش (AI)</button>
+    <!-- هوش مصنوعی -->
+    <div id="panel-ai" class="hidden">
+      <div class="grid-2" style="grid-template-columns: 2fr 1fr;">
+        <input id="aiPrompt" type="text" placeholder="مثال: رنگ فلفل چپ را زرد کن" />
+        <button class="pill-btn active" id="btnAiEdit">اجرای AI</button>
+      </div>
+      <button class="pill-btn orange" style="width:100%; margin-top:6px;" id="btnFlatten">✨ صاف کردن طرح روی زمینه سفید (داخلی / AI)</button>
     </div>
+  </section>
 
-    <div class="status" id="statusBox">آماده دریافت طرح...</div>
-  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-panel="color"><span class="ico">🎨</span><span>رنگ/قلم</span></button>
+    <button class="nav-item" data-panel="text"><span class="ico">🔤</span><span>متن</span></button>
+    <button class="nav-item" data-panel="crop"><span class="ico">✂️</span><span>برش</span></button>
+    <button class="nav-item" data-panel="dtf"><span class="ico">🖨</span><span>DTF</span></button>
+    <button class="nav-item" data-panel="emb"><span class="ico">🧵</span><span>گلدوزی</span></button>
+    <button class="nav-item" data-panel="ai"><span class="ico">✨</span><span>AI</span></button>
+  </nav>
 
   <script>
     const API_BASE = "https://elmin-print-server.onrender.com";
@@ -375,40 +456,43 @@
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const octx = overlay.getContext("2d");
     const emptyHint = document.getElementById("emptyHint");
+    const zoomBar = document.getElementById("zoomBar");
     const statusBox = document.getElementById("statusBox");
     const swatchBox = document.getElementById("swatchBox");
     const zoomLabel = document.getElementById("zoomLabel");
-    const cropActions = document.getElementById("cropActions");
 
     let hasImage = false;
     let originalDataUrl = null;
     let historyStack = [];
-    let activeTool = "fill"; // fill | brush | erase | pan | crop | moveText
+    let activeTool = "fill";
     let aspectRatio = 1;
 
-    // وضعیت زوم و پن
-    let zoom = 1;
-    let panX = 0;
-    let panY = 0;
+    let zoom = 1, panX = 0, panY = 0;
     let isPointerDown = false;
     let panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
     let pinchStartDist = 0, pinchStartZoom = 1;
 
-    // وضعیت برش (Crop)
-    let cropStart = null;
-    let cropRect = null; // {x, y, w, h} در مختصات پیکسل اصلی کانواس
+    let cropStart = null, cropRect = null;
+    let textPos = { x: 0.5, y: 0.22 };
 
-    // وضعیت متن زنده (قابل جابه‌جایی با انگشت)
-    let textPos = { x: 0.5, y: 0.2 }; // نسبی 0..1
+    let toastTimer = null;
+    function setStatus(msg, persist = false) {
+      statusBox.textContent = msg;
+      statusBox.style.opacity = "1";
+      clearTimeout(toastTimer);
+      if (!persist) {
+        toastTimer = setTimeout(() => { statusBox.style.opacity = "0.75"; }, 3500);
+      }
+    }
 
-    function setStatus(msg) { statusBox.textContent = msg; }
+    document.getElementById("btnPickTop").onclick = () => imageInput.click();
+    document.getElementById("btnPickCenter").onclick = () => imageInput.click();
 
     function applyTransform() {
       zoom = Math.max(0.5, Math.min(5, zoom));
       stageWrap.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
       zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
     }
-
     document.getElementById("btnZoomIn").onclick = () => { zoom *= 1.3; applyTransform(); };
     document.getElementById("btnZoomOut").onclick = () => { zoom /= 1.3; applyTransform(); };
     document.getElementById("btnZoomReset").onclick = () => { zoom = 1; panX = 0; panY = 0; applyTransform(); };
@@ -428,78 +512,81 @@
 
     document.getElementById("dtfWidth").addEventListener("input", (e) => {
       if (document.getElementById("dtfLockRatio").checked) {
-        const w = parseFloat(e.target.value) || 0;
-        document.getElementById("dtfHeight").value = (w * aspectRatio).toFixed(1);
+        document.getElementById("dtfHeight").value = ((parseFloat(e.target.value) || 0) * aspectRatio).toFixed(1);
       }
     });
     document.getElementById("dtfHeight").addEventListener("input", (e) => {
       if (document.getElementById("dtfLockRatio").checked && aspectRatio > 0) {
-        const h = parseFloat(e.target.value) || 0;
-        document.getElementById("dtfWidth").value = (h / aspectRatio).toFixed(1);
+        document.getElementById("dtfWidth").value = ((parseFloat(e.target.value) || 0) / aspectRatio).toFixed(1);
       }
     });
     document.getElementById("embWidth").addEventListener("input", (e) => {
-      const w = parseFloat(e.target.value) || 0;
-      document.getElementById("embHeight").value = (w * aspectRatio).toFixed(1);
+      document.getElementById("embHeight").value = ((parseFloat(e.target.value) || 0) * aspectRatio).toFixed(1);
     });
     document.getElementById("embHeight").addEventListener("input", (e) => {
       if (aspectRatio > 0) {
-        const h = parseFloat(e.target.value) || 0;
-        document.getElementById("embWidth").value = (h / aspectRatio).toFixed(1);
+        document.getElementById("embWidth").value = ((parseFloat(e.target.value) || 0) / aspectRatio).toFixed(1);
       }
     });
 
-    // تب‌ها
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        const target = btn.dataset.tab;
-        ["edit", "dtf", "emb", "ai"].forEach((id) => {
-          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== target);
+        const target = btn.dataset.panel;
+        ["color", "text", "crop", "dtf", "emb", "ai"].forEach((id) => {
+          document.getElementById(`panel-${id}`).classList.toggle("hidden", id !== target);
         });
+        if (target === "text") {
+          activeTool = "moveText";
+          setStatus("متن را تایپ کنید و با انگشت روی عکس جابه‌جا کنید.");
+        } else if (target === "crop") {
+          activeTool = "crop";
+          setStatus("با انگشت دور قسمت دلخواه کادر بکشید.");
+        } else if (target === "color") {
+          setColorTool(activeTool === "brush" || activeTool === "erase" || activeTool === "pan" ? activeTool : "fill");
+        } else {
+          activeTool = "pan";
+        }
+        if (target !== "crop") cropRect = null;
+        renderOverlay();
       });
     });
 
-    function setTool(t) {
+    function setColorTool(t) {
       activeTool = t;
-      const map = [
-        ["toolFill", "fill"],
-        ["toolBrush", "brush"],
-        ["toolErase", "erase"],
-        ["toolPan", "pan"],
-        ["toolCrop", "crop"],
-        ["toolMoveText", "moveText"],
-      ];
-      map.forEach(([id, name]) => {
-        document.getElementById(id).classList.toggle("active-tool", name === t);
-        document.getElementById(id).classList.toggle("gray", name !== t);
+      [["toolFill","fill"],["toolBrush","brush"],["toolErase","erase"],["toolPan","pan"]].forEach(([id, name]) => {
+        document.getElementById(id).classList.toggle("active", name === t);
       });
-      if (t !== "crop") {
-        cropRect = null;
-        cropActions.classList.add("hidden");
-      }
-      renderOverlay();
     }
-    document.getElementById("toolFill").onclick = () => { setTool("fill"); setStatus("روی هر بخش از طرح (مثل یک فلفل) لمس کنید تا فقط همان رنگ شود."); };
-    document.getElementById("toolBrush").onclick = () => { setTool("brush"); setStatus("با انگشت روی طرح بکشید تا رنگ شود."); };
-    document.getElementById("toolErase").onclick = () => { setTool("erase"); setStatus("با انگشت روی متن قبلی بکشید تا پاک شود."); };
-    document.getElementById("toolPan").onclick = () => { setTool("pan"); setStatus("با یک انگشت جابه‌جا شوید و با دو انگشت (یا دکمه‌های + و -) زوم کنید."); };
-    document.getElementById("toolCrop").onclick = () => { setTool("crop"); setStatus("با انگشت دور قسمت دلخواه کادر بکشید و سپس «اعمال برش» را بزنید."); };
-    document.getElementById("toolMoveText").onclick = () => { setTool("moveText"); setStatus("متن را تایپ کنید و با انگشت روی عکس به چپ، راست، بالا یا پایین بکشید."); };
+    document.getElementById("toolFill").onclick = () => { setColorTool("fill"); setStatus("روی هر بخش از طرح لمس کنید تا رنگ شود."); };
+    document.getElementById("toolBrush").onclick = () => { setColorTool("brush"); setStatus("با انگشت روی عکس بکشید."); };
+    document.getElementById("toolErase").onclick = () => { setColorTool("erase"); setStatus("با انگشت روی نوشته قبلی بکشید تا پاک شود."); };
+    document.getElementById("toolPan").onclick = () => { setColorTool("pan"); setStatus("با دو انگشت زوم کنید و جابه‌جا شوید."); };
 
     document.getElementById("fillTol").oninput = (e) => document.getElementById("tolVal").textContent = e.target.value;
     document.getElementById("brushSize").oninput = (e) => document.getElementById("brushVal").textContent = e.target.value;
     document.getElementById("textSize").oninput = (e) => { document.getElementById("tSizeVal").textContent = e.target.value; renderOverlay(); };
     document.getElementById("textArc").oninput = (e) => { document.getElementById("tArcVal").textContent = e.target.value; renderOverlay(); };
-    document.getElementById("customText").addEventListener("input", () => {
-      if (document.getElementById("customText").value.trim() && activeTool !== "moveText") {
-        setTool("moveText");
-      }
-      renderOverlay();
-    });
+    document.getElementById("customText").addEventListener("input", renderOverlay);
     document.getElementById("textColor").addEventListener("input", renderOverlay);
     document.getElementById("textFont").addEventListener("change", renderOverlay);
+
+    document.getElementById("dtfType").addEventListener("change", (e) => {
+      const val = e.target.value;
+      const box = document.getElementById("dtfRaisedBox");
+      const lbl = document.getElementById("dtfLevelLabel");
+      box.classList.toggle("hidden", val === "standard");
+      if (val === "embroidery") {
+        lbl.innerHTML = 'شدت بافت نخ گلدوزی (<span id="embossVal">' + document.getElementById("dtfEmbossLevel").value + '</span>)';
+      } else {
+        lbl.innerHTML = 'میزان برجستگی و سفتی لبه (<span id="embossVal">' + document.getElementById("dtfEmbossLevel").value + '</span>)';
+      }
+    });
+    document.getElementById("dtfEmbossLevel").addEventListener("input", (e) => {
+      const span = document.getElementById("embossVal");
+      if (span) span.textContent = e.target.value;
+    });
 
     function drawTextOnCtx(targetCtx, txt, cx, cy, color, font, size, arc) {
       if (!txt || !txt.trim()) return;
@@ -508,7 +595,6 @@
       targetCtx.fillStyle = color;
       targetCtx.textAlign = "center";
       targetCtx.textBaseline = "middle";
-
       if (arc === 0) {
         targetCtx.fillText(txt, cx, cy);
       } else {
@@ -518,7 +604,6 @@
         const sign = arc > 0 ? 1 : -1;
         const angleRange = totalWidth / radius;
         let currentAngle = -angleRange / 2;
-
         targetCtx.translate(cx, cy + sign * radius);
         chars.forEach((ch) => {
           const cw = targetCtx.measureText(ch).width;
@@ -539,18 +624,18 @@
       overlay.height = canvas.height;
       octx.clearRect(0, 0, overlay.width, overlay.height);
 
-      // پیش‌نمایش زنده متن
       const txt = document.getElementById("customText").value;
       if (txt.trim()) {
-        const color = document.getElementById("textColor").value;
-        const font = document.getElementById("textFont").value;
         const size = parseInt(document.getElementById("textSize").value, 10);
-        const arc = parseInt(document.getElementById("textArc").value, 10);
         const cx = textPos.x * canvas.width;
         const cy = textPos.y * canvas.height;
-        drawTextOnCtx(octx, txt, cx, cy, color, font, size, arc);
-
-        // نقطه راهنمای جابه‌جایی متن
+        drawTextOnCtx(
+          octx, txt, cx, cy,
+          document.getElementById("textColor").value,
+          document.getElementById("textFont").value,
+          size,
+          parseInt(document.getElementById("textArc").value, 10)
+        );
         if (activeTool === "moveText") {
           octx.save();
           octx.strokeStyle = "#38bdf8";
@@ -563,7 +648,6 @@
         }
       }
 
-      // پیش‌نمایش کادر برش (Crop)
       if (cropRect && cropRect.w > 4 && cropRect.h > 4) {
         octx.save();
         octx.fillStyle = "rgba(0,0,0,0.45)";
@@ -594,6 +678,7 @@
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
         stageWrap.classList.remove("hidden");
+        zoomBar.classList.remove("hidden");
         emptyHint.classList.add("hidden");
         hasImage = true;
         aspectRatio = h / Math.max(1, w);
@@ -615,7 +700,7 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         loadImageToCanvas(e.target.result, true);
-        setStatus(`طرح «${file.name}» بارگذاری شد.`);
+        setStatus(`«${file.name}» آماده ویرایش است.`);
       };
       reader.readAsDataURL(file);
     });
@@ -623,7 +708,7 @@
     document.getElementById("btnUndo").onclick = () => {
       if (!historyStack.length) return setStatus("تاریخچه خالی است.");
       loadImageToCanvas(historyStack.pop(), false);
-      setStatus("یک مرحله به عقب بازگردانده شد.");
+      setStatus("یک مرحله به عقب برگشت.");
     };
 
     document.getElementById("btnReset").onclick = () => {
@@ -631,10 +716,9 @@
       pushHistory();
       loadImageToCanvas(originalDataUrl, false);
       zoom = 1; panX = 0; panY = 0; applyTransform();
-      setStatus("عکس به حالت اولیه برگشت.");
+      setStatus("عکس به حالت اصلی برگشت.");
     };
 
-    // تبدیل مختصات لمس به پیکسل دقیق عکس (با لحاظ کردن زوم و پن)
     function getCanvasPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -650,27 +734,21 @@
 
     function floodFill(startX, startY, fillRgb, tol) {
       const w = canvas.width, h = canvas.height;
-      if (startX < 0 || startY < 0 || startX >= w || startY >= h) return;
       const imgData = ctx.getImageData(0, 0, w, h);
       const data = imgData.data;
       const idx = (startY * w + startX) * 4;
       const tr = data[idx], tg = data[idx+1], tb = data[idx+2], ta = data[idx+3];
       if (ta < 20) return;
-
       const visited = new Uint8Array(w * h);
       const stack = [startX, startY];
       const tolSq = tol * tol * 3;
-
       while (stack.length) {
-        const y = stack.pop();
-        const x = stack.pop();
+        const y = stack.pop(), x = stack.pop();
         if (x < 0 || y < 0 || x >= w || y >= h) continue;
         const p = y * w + x;
         if (visited[p]) continue;
         const i = p * 4;
-        const dr = data[i] - tr;
-        const dg = data[i+1] - tg;
-        const db = data[i+2] - tb;
+        const dr = data[i]-tr, dg = data[i+1]-tg, db = data[i+2]-tb;
         if (data[i+3] < 20 || (dr*dr + dg*dg + db*db) > tolSq) continue;
         visited[p] = 1;
         const lum = (data[i]*0.299 + data[i+1]*0.587 + data[i+2]*0.114) / Math.max(20, (tr*0.299 + tg*0.587 + tb*0.114));
@@ -688,14 +766,10 @@
       ctx.save();
       if (activeTool === "erase") {
         ctx.globalCompositeOperation = "destination-out";
-        ctx.beginPath();
-        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.fillStyle = document.getElementById("paintColor").value;
-        ctx.beginPath();
-        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -723,12 +797,10 @@
         panOriginX = panX; panOriginY = panY;
         return;
       }
-
       const pt = getCanvasPoint(clientX, clientY);
       if (activeTool === "crop") {
         cropStart = pt;
         cropRect = { x: pt.x, y: pt.y, w: 0, h: 0 };
-        cropActions.classList.add("hidden");
         renderOverlay();
         return;
       }
@@ -737,12 +809,9 @@
         renderOverlay();
         return;
       }
-
       pushHistory();
       if (activeTool === "fill") {
-        const rgb = hexToRgb(document.getElementById("paintColor").value);
-        const tol = parseInt(document.getElementById("fillTol").value, 10);
-        floodFill(pt.x, pt.y, rgb, tol);
+        floodFill(pt.x, pt.y, hexToRgb(document.getElementById("paintColor").value), parseInt(document.getElementById("fillTol").value, 10));
         setStatus("رنگ بخش انتخاب‌شده تغییر کرد.");
         isPointerDown = false;
       } else {
@@ -755,8 +824,7 @@
       if (e.touches && e.touches.length === 2) {
         e.preventDefault();
         if (pinchStartDist > 0) {
-          const d = touchDist(e.touches[0], e.touches[1]);
-          zoom = pinchStartZoom * (d / pinchStartDist);
+          zoom = pinchStartZoom * (touchDist(e.touches[0], e.touches[1]) / pinchStartDist);
           applyTransform();
         }
         return;
@@ -772,7 +840,6 @@
         applyTransform();
         return;
       }
-
       const pt = getCanvasPoint(clientX, clientY);
       if (activeTool === "crop" && cropStart) {
         cropRect = {
@@ -794,14 +861,7 @@
       }
     }
 
-    function onEnd() {
-      isPointerDown = false;
-      pinchStartDist = 0;
-      if (activeTool === "crop" && cropRect && cropRect.w > 10 && cropRect.h > 10) {
-        cropActions.classList.remove("hidden");
-        setStatus("کادر برش مشخص شد؛ روی «اعمال برش» بزنید.");
-      }
-    }
+    function onEnd() { isPointerDown = false; pinchStartDist = 0; }
 
     previewBox.addEventListener("mousedown", onStart);
     window.addEventListener("mousemove", onMove);
@@ -810,64 +870,54 @@
     previewBox.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onEnd);
 
-    // اعمال برش (Crop)
     document.getElementById("btnApplyCrop").onclick = () => {
-      if (!cropRect || cropRect.w < 10 || cropRect.h < 10) return;
+      if (!cropRect || cropRect.w < 10 || cropRect.h < 10) return setStatus("ابتدا با انگشت کادر برش را بکشید.");
       pushHistory();
       const tmp = document.createElement("canvas");
-      tmp.width = cropRect.w;
-      tmp.height = cropRect.h;
-      tmp.getContext("2d").drawImage(
-        canvas,
-        cropRect.x, cropRect.y, cropRect.w, cropRect.h,
-        0, 0, cropRect.w, cropRect.h
-      );
-      canvas.width = tmp.width;
-      canvas.height = tmp.height;
+      tmp.width = cropRect.w; tmp.height = cropRect.h;
+      tmp.getContext("2d").drawImage(canvas, cropRect.x, cropRect.y, cropRect.w, cropRect.h, 0, 0, cropRect.w, cropRect.h);
+      canvas.width = tmp.width; canvas.height = tmp.height;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(tmp, 0, 0);
       aspectRatio = canvas.height / Math.max(1, canvas.width);
       syncDimensionsFromRatio();
       cropRect = null;
-      cropActions.classList.add("hidden");
       zoom = 1; panX = 0; panY = 0; applyTransform();
       renderOverlay();
-      setStatus("طرح با موفقیت برش داده شد.");
+      setStatus("برش با موفقیت انجام شد.");
     };
 
     document.getElementById("btnCancelCrop").onclick = () => {
-      cropRect = null;
-      cropActions.classList.add("hidden");
-      renderOverlay();
-      setStatus("برش لغو شد.");
+      cropRect = null; renderOverlay(); setStatus("برش لغو شد.");
     };
 
-    // تثبیت متن روی طرح
-    document.getElementById("btnApplyText").addEventListener("click", () => {
-      if (!hasImage) return setStatus("ابتدا یک عکس انتخاب کنید.");
+    document.getElementById("btnApplyText").onclick = () => {
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       const txt = document.getElementById("customText").value;
-      if (!txt.trim()) return setStatus("لطفاً متنی را تایپ کنید.");
+      if (!txt.trim()) return setStatus("لطفاً متنی تایپ کنید.");
       pushHistory();
-      const color = document.getElementById("textColor").value;
-      const font = document.getElementById("textFont").value;
-      const size = parseInt(document.getElementById("textSize").value, 10);
-      const arc = parseInt(document.getElementById("textArc").value, 10);
-      drawTextOnCtx(ctx, txt, textPos.x * canvas.width, textPos.y * canvas.height, color, font, size, arc);
+      drawTextOnCtx(
+        ctx, txt,
+        textPos.x * canvas.width,
+        textPos.y * canvas.height,
+        document.getElementById("textColor").value,
+        document.getElementById("textFont").value,
+        parseInt(document.getElementById("textSize").value, 10),
+        parseInt(document.getElementById("textArc").value, 10)
+      );
       document.getElementById("customText").value = "";
       renderOverlay();
-      setStatus("متن روی طرح تثبیت شد (روی DTF و گلدوزی اعمال می‌شود).");
-    });
+      setStatus("متن روی طرح تثبیت شد.");
+    };
 
-    document.getElementById("btnClearText").addEventListener("click", () => {
+    document.getElementById("btnClearText").onclick = () => {
       document.getElementById("customText").value = "";
       renderOverlay();
-    });
+    };
 
     function canvasToFile(filename = "elmin-design.png") {
       return new Promise((resolve) => {
-        canvas.toBlob((blob) => {
-          resolve(new File([blob], filename, { type: "image/png" }));
-        }, "image/png");
+        canvas.toBlob((blob) => resolve(new File([blob], filename, { type: "image/png" })), "image/png");
       });
     }
 
@@ -887,55 +937,69 @@
           const base64Data = await blobToBase64(blob);
           const path = `ElminStudio/${filename}`;
           const saved = await cap.Plugins.Filesystem.writeFile({
-            path,
-            data: base64Data,
-            directory: "DOCUMENTS",
-            recursive: true,
+            path, data: base64Data, directory: "DOCUMENTS", recursive: true,
           });
-          setStatus(`ذخیره شد در Documents/${path}`);
-          if (cap.Plugins.Share) {
-            await cap.Plugins.Share.share({ title: filename, url: saved.uri });
-          }
+          setStatus(`ذخیره شد: Documents/${path}`, true);
+          if (cap.Plugins.Share) await cap.Plugins.Share.share({ title: filename, url: saved.uri });
           return;
         }
       } catch (e) { console.warn(e); }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-      setStatus(`فایل ${filename} دانلود شد.`);
+      setStatus(`دانلود شد: ${filename}`, true);
     }
 
-    document.getElementById("btnSaveImg").onclick = async () => {
+    document.getElementById("btnSaveImg").onclick = () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       canvas.toBlob((b) => saveFile(b, `elmin-edited-${Date.now()}.png`), "image/png");
     };
 
-    document.getElementById("btnDtf").addEventListener("click", async () => {
+    async function requestDtfBlob() {
+      const dtfType = document.getElementById("dtfType").value;
+      const embossLevel = document.getElementById("dtfEmbossLevel").value;
+      const fd = new FormData();
+      fd.append("file", await canvasToFile("elmin-dtf.png"));
+      fd.append("width_cm", document.getElementById("dtfWidth").value);
+      fd.append("remove_bg", document.getElementById("dtfRemoveBg").checked ? "true" : "false");
+      fd.append("dtf_type", dtfType);
+      fd.append("emboss_level", embossLevel);
+      const res = await fetch(`${API_BASE}/prepare-dtf`, { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      return { blob: await res.blob(), dtfType, embossLevel };
+    }
+
+    document.getElementById("btnDtfPreview").onclick = async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
-      setStatus("در حال آماده‌سازی فایل DTF 300DPI...");
+      setStatus("در حال ساخت پیش‌نمایش DTF روی بوم...", true);
       try {
-        const fd = new FormData();
-        fd.append("file", await canvasToFile("elmin-dtf.png"));
-        fd.append("width_cm", document.getElementById("dtfWidth").value);
-        fd.append("remove_bg", document.getElementById("dtfRemoveBg").checked ? "true" : "false");
-
-        const res = await fetch(`${API_BASE}/prepare-dtf`, { method: "POST", body: fd });
-        if (!res.ok) throw new Error(await res.text());
-        const blob = await res.blob();
-        await saveFile(blob, `elmin-dtf-${Date.now()}.png`);
+        const { blob, dtfType } = await requestDtfBlob();
+        pushHistory();
+        loadImageToCanvas(URL.createObjectURL(blob), false);
+        const name = dtfType === "embroidery" ? "گلدوزی‌نما" : dtfType === "raised" ? "برجسته 3D" : "ساده";
+        setStatus(`پیش‌نمایش DTF ${name} اعمال شد. می‌توانید زوم کنید یا با ↩ برگردید.`, true);
       } catch (err) {
-        setStatus("خطا در ارتباط با سرور: " + err.message);
+        setStatus("خطا در پیش‌نمایش: " + err.message, true);
       }
-    });
+    };
 
-    document.getElementById("btnAnalyze").addEventListener("click", async () => {
+    document.getElementById("btnDtf").onclick = async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
-      setStatus("در حال آنالیز طرح...");
+      setStatus("در حال آماده‌سازی فایل DTF 300DPI...", true);
+      try {
+        const { blob, dtfType, embossLevel } = await requestDtfBlob();
+        const tag = dtfType === "standard" ? "standard" : `${dtfType}-lvl${embossLevel}`;
+        await saveFile(blob, `elmin-dtf-${tag}-${Date.now()}.png`);
+      } catch (err) {
+        setStatus("خطا: " + err.message, true);
+      }
+    };
+
+    document.getElementById("btnAnalyze").onclick = async () => {
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
+      setStatus("در حال آنالیز...", true);
       try {
         const fd = new FormData();
         fd.append("file", await canvasToFile("elmin-emb.png"));
@@ -943,32 +1007,19 @@
         fd.append("width_cm", document.getElementById("embWidth").value);
         fd.append("max_colors", document.getElementById("embColors").value);
         fd.append("applique", document.getElementById("embApplique").checked ? "true" : "false");
-
         const res = await fetch(`${API_BASE}/analyze-embroidery`, { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "خطای آنالیز");
-
-        swatchBox.innerHTML = (data.colors_hex || [])
-          .map((hex) => `<div class="swatch" title="${hex}" style="background:${hex}"></div>`)
-          .join("");
-
-        setStatus(
-          `پارچه: ${data.fabric}\n` +
-          `ابعاد: ${data.width_cm} × ${data.height_cm} سانتی‌متر\n` +
-          `تراکم: ${data.density_mm} میلی‌متر | جبران کشش: ${data.pull_comp_mm} میلی‌متر\n` +
-          `زیرسازی (آندرلی): ${data.underlay}\n` +
-          `لایی پیشنهادی: ${data.stabilizer}\n` +
-          `سوزن پیشنهادی: ${data.needle}\n` +
-          `تعداد سوزن/رنگ: ${data.needle_count} | تکه‌دوزی: ${data.applique ? "فعال" : "غیرفعال"}`
-        );
+        swatchBox.innerHTML = (data.colors_hex || []).map((hex) => `<div class="swatch" style="background:${hex}"></div>`).join("");
+        setStatus(`${data.fabric} | ${data.width_cm}×${data.height_cm}cm | تراکم ${data.density_mm} | سوزن: ${data.needle} | لایی: ${data.stabilizer}`, true);
       } catch (err) {
-        setStatus("خطا در آنالیز: " + err.message);
+        setStatus("خطا در آنالیز: " + err.message, true);
       }
-    });
+    };
 
-    document.getElementById("btnDst").addEventListener("click", async () => {
+    document.getElementById("btnDst").onclick = async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
-      setStatus("در حال تولید فایل گلدوزی (DST)...");
+      setStatus("در حال تولید DST...", true);
       try {
         const fd = new FormData();
         fd.append("file", await canvasToFile("elmin-emb.png"));
@@ -977,19 +1028,17 @@
         fd.append("max_colors", document.getElementById("embColors").value);
         fd.append("stitch_mode", document.getElementById("embMode").value);
         fd.append("applique", document.getElementById("embApplique").checked ? "true" : "false");
-
         const res = await fetch(`${API_BASE}/generate-dst`, { method: "POST", body: fd });
         if (!res.ok) throw new Error(await res.text());
-        const blob = await res.blob();
-        await saveFile(blob, `elmin-embroidery-${Date.now()}.dst`);
+        await saveFile(await res.blob(), `elmin-embroidery-${Date.now()}.dst`);
       } catch (err) {
-        setStatus("خطا در تولید DST: " + err.message);
+        setStatus("خطا در تولید DST: " + err.message, true);
       }
-    });
+    };
 
-    document.getElementById("btnFlatten").addEventListener("click", async () => {
+    document.getElementById("btnFlatten").onclick = async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
-      setStatus("در حال صاف کردن و تمیزکاری طرح...");
+      setStatus("در حال صاف کردن طرح...", true);
       try {
         const fd = new FormData();
         fd.append("file", await canvasToFile("elmin-flat.png"));
@@ -998,17 +1047,17 @@
         const blob = await res.blob();
         pushHistory();
         loadImageToCanvas(URL.createObjectURL(blob), false);
-        setStatus("طرح با موفقیت صاف شد.");
+        setStatus("طرح صاف شد.");
       } catch (err) {
-        setStatus("خطا: " + err.message);
+        setStatus("خطا: " + err.message, true);
       }
-    });
+    };
 
-    document.getElementById("btnAiEdit").addEventListener("click", async () => {
+    document.getElementById("btnAiEdit").onclick = async () => {
       if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       const instruction = document.getElementById("aiPrompt").value.trim();
-      if (!instruction) return setStatus("لطفاً دستور ویرایش را بنویسید.");
-      setStatus("در حال ارسال به هوش مصنوعی...");
+      if (!instruction) return setStatus("دستور ویرایش را بنویسید.");
+      setStatus("در حال ارسال به هوش مصنوعی...", true);
       try {
         const fd = new FormData();
         fd.append("file", await canvasToFile("elmin-ai.png"));
@@ -1023,9 +1072,9 @@
         loadImageToCanvas(URL.createObjectURL(blob), false);
         setStatus("ویرایش هوش مصنوعی انجام شد.");
       } catch (err) {
-        setStatus(err.message);
+        setStatus(err.message, true);
       }
-    });
+    };
   </script>
 </body>
 </html>
