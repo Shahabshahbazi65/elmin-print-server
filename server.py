@@ -21,7 +21,15 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Elmin-Stitch-Count", "X-Elmin-Needle-Count"],
+    expose_headers=[
+        "X-Elmin-Stitch-Count",
+        "X-Elmin-Needle-Count",
+        "X-Elmin-Saved-Stitches",
+        "X-Elmin-Saved-Percent",
+        "X-Elmin-Saved-Minutes",
+        "X-Elmin-Stitch-Type",
+        "X-Elmin-Pull-Comp",
+    ],
 )
 
 DPI = 300
@@ -67,10 +75,8 @@ def call_gemini_image(raw_bytes: bytes, prompt: str):
             content={"error": "کلید GEMINI_API_KEY در تنظیمات Environment در Render تعریف نشده است."},
         )
 
-    # همیشه تصویر را به PNG استاندارد تبدیل می‌کنیم تا خطای mimeType ندهد
     try:
         img = Image.open(BytesIO(raw_bytes)).convert("RGBA")
-        # برای جلوگیری از سنگین شدن و تایم‌اوت روی Render
         img.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
         png_buf = BytesIO()
         img.save(png_buf, format="PNG")
@@ -256,6 +262,24 @@ def estimate_auto_colors(rgb: np.ndarray, fg_mask: np.ndarray, max_colors: int =
     return max(1, min(max_colors, significant))
 
 
+def auto_detect_stitch_type(fg_mask: np.ndarray) -> str:
+    """تشخیص خودکار سطح پهن (tatami) یا خطی/لوگو/نوشته (satin)."""
+    total_fg = int(np.sum(fg_mask))
+    if total_fg == 0:
+        return "tatami"
+    padded = np.pad(fg_mask, 1, mode="constant", constant_values=False)
+    interior = (
+        padded[1:-1, 1:-1]
+        & padded[:-2, 1:-1]
+        & padded[2:, 1:-1]
+        & padded[1:-1, :-2]
+        & padded[1:-1, 2:]
+    )
+    edge_count = total_fg - int(np.sum(interior))
+    edge_ratio = edge_count / max(1, total_fg)
+    return "satin" if edge_ratio >= 0.28 else "tatami"
+
+
 @app.post("/to-dst")
 async def to_dst(
     file: UploadFile = File(...),
@@ -264,11 +288,13 @@ async def to_dst(
     tolerance: int = Form(35),
     fabric: str = Form("jersey_30_28"),
     stitch_type: str = Form("tatami"),
+    auto_stitch: int = Form(1),
+    applique: int = Form(0),
     angle_deg: float = Form(45.0),
-    step_mm: float = Form(0.45),
+    step_mm: float = Form(0.43),
     needles: int = Form(3),
     color_mode: str = Form("auto"),
-    run_size: str = Form("low"),
+    run_size: str = Form("high"),
 ):
     try:
         raw = await file.read()
@@ -288,102 +314,164 @@ async def to_dst(
         if not np.any(fg_mask):
             return JSONResponse(status_code=400, content={"error": "هیچ طرحی روی تصویر پیدا نشد."})
 
-        n_needles = estimate_auto_colors(arr[:, :, :3], fg_mask, max_colors=8) if color_mode == "auto" else max(1, min(15, int(needles)))
+        # جبران کشش (Pull Compensation) بر اساس پنبه یکرو یا پنبه یکرو لاکرا
+        pull_comp_mm = 0.38 if fabric == "jersey_lycra" else 0.30
 
-        rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
-        quant = rgb_img.quantize(colors=n_needles, method=Image.Quantize.MEDIANCUT)
-        q_idx = np.array(quant, dtype=np.int32)
+        # تشخیص خودکار نوع دوخت در حالت اتومات
+        selected_stitch = auto_detect_stitch_type(fg_mask) if int(auto_stitch) == 1 else stitch_type
 
-        step_val = max(0.20, min(2.0, float(step_mm)))
-        if stitch_type == "puff3d":
-            step_val = min(step_val, 0.28)
-        elif stitch_type == "stipple":
-            step_val = max(step_val, 0.75)
+        # تنظیم اقتصادی برای تیراژ بالا بدون توخالی شدن و جلوگیری از سوراخ شدن دور پارچه
+        if selected_stitch == "satin":
+            step_val = 0.42 if fabric == "jersey_lycra" else 0.40
+            stitch_len_mm = 3.2
+        else:
+            step_val = 0.44 if fabric == "jersey_lycra" else 0.43
+            stitch_len_mm = 3.8  # بین 3.5 تا 4.0 mm برای کاهش بخیه و جلوگیری از سوراخ شدن پارچه
 
-        if run_size == "high":
-            step_val += 0.08
-        elif run_size == "medium":
-            step_val += 0.04
+        if run_size == "medium":
+            step_val = max(0.38, step_val - 0.02)
+        elif run_size == "low":
+            step_val = max(0.35, step_val - 0.04)
 
-        stitch_len_mm = 3.0 if stitch_type != "running" else 2.5
-        if stitch_type == "satin":
-            stitch_len_mm = 4.0
-
-        scale_x = (width_mm * 10.0) / work_w
-        scale_y = (height_mm * 10.0) / work_h
+        scale_x = ((width_mm + pull_comp_mm) * 10.0) / work_w
+        scale_y = ((height_mm + pull_comp_mm) * 10.0) / work_h
 
         pattern = pyembroidery.EmbPattern()
         total_stitches = 0
-        used_colors = 0
+        used_colors = 1
 
-        rad = math.radians(float(angle_deg))
-        cos_a, sin_a = math.cos(rad), math.sin(rad)
-        diag = int(math.hypot(work_w, work_h))
-        row_step_px = max(1.0, step_val * px_per_mm)
-        seg_step_px = max(1.0, stitch_len_mm * px_per_mm)
+        # حالت تیکه‌دوزی (Appliqué): ۳ مرحله با ۲ توقف خودکار
+        if int(applique) == 1:
+            ys, xs = np.where(fg_mask)
+            x_min, x_max = int(xs.min()), int(xs.max())
+            y_min, y_max = int(ys.min()), int(ys.max())
+            corners = [
+                (x_min, y_min), (x_max, y_min),
+                (x_max, y_max), (x_min, y_max), (x_min, y_min),
+            ]
 
-        for ci in range(n_needles):
-            cmask = fg_mask & (q_idx == ci)
-            if np.sum(cmask) < 12:
-                continue
-
-            if used_colors > 0:
-                pattern.color_change()
-            elif stitch_type == "puff3d":
-                pattern.stop()
-            used_colors += 1
-
-            cx, cy = work_w / 2.0, work_h / 2.0
-            row_idx = 0
-            y_r = -diag / 2.0
-            while y_r <= diag / 2.0:
-                x_r_vals = np.arange(-diag / 2.0, diag / 2.0 + 1.0, 1.0)
-                if row_idx % 2 == 1:
-                    x_r_vals = x_r_vals[::-1]
-
-                runs = []
-                in_run = False
-                run_start = None
-                last_pt = None
-
-                for x_r in x_r_vals:
-                    x = int(round(cx + x_r * cos_a - y_r * sin_a))
-                    y = int(round(cy + x_r * sin_a + y_r * cos_a))
-                    hit = 0 <= x < work_w and 0 <= y < work_h and cmask[y, x]
-                    if hit:
-                        if not in_run:
-                            in_run = True
-                            run_start = (x, y)
-                        last_pt = (x, y)
-                    else:
-                        if in_run and run_start and last_pt:
-                            runs.append((run_start, last_pt))
-                        in_run = False
-
-                if in_run and run_start and last_pt:
-                    runs.append((run_start, last_pt))
-
-                for (x0, y0), (x1, y1) in runs:
+            def add_outline(step_px: float):
+                nonlocal total_stitches
+                for idx in range(len(corners) - 1):
+                    x0, y0 = corners[idx]
+                    x1, y1 = corners[idx + 1]
                     length = math.hypot(x1 - x0, y1 - y0)
-                    steps = max(1, int(math.ceil(length / seg_step_px)))
-                    pattern.jump_abs(int(round(x0 * scale_x)), int(round(y0 * scale_y)))
+                    steps = max(1, int(math.ceil(length / step_px)))
+                    if idx == 0:
+                        pattern.jump_abs(int(round(x0 * scale_x)), int(round(y0 * scale_y)))
                     for s in range(steps + 1):
                         t = s / steps
                         px = x0 + (x1 - x0) * t
                         py = y0 + (y1 - y0) * t
                         pattern.stitch_abs(int(round(px * scale_x)), int(round(py * scale_y)))
                         total_stitches += 1
-                        if stitch_type == "triple" and s < steps:
-                            px2 = x0 + (x1 - x0) * (t + 0.5 / steps)
-                            py2 = y0 + (y1 - y0) * (t + 0.5 / steps)
-                            pattern.stitch_abs(int(round(px2 * scale_x)), int(round(py2 * scale_y)))
+
+            # مرحله 1: دوخت خط جایگذاری (Placement Stitch) + توقف خودکار
+            add_outline(step_px=4.0)
+            pattern.stop()
+
+            # مرحله 2: دوخت تثبیت تیکه پارچه (Tack-down Stitch) + توقف خودکار برای برش اضافه پارچه
+            add_outline(step_px=3.0)
+            pattern.stop()
+
+            # مرحله 3: دوخت پایانی ساتن (عرض 3.2mm برای پوشش کامل لبه‌ها)
+            half_w_px = (3.2 / 2.0) * px_per_mm
+            satin_step_px = max(0.8, 0.42 * px_per_mm)
+            for idx in range(len(corners) - 1):
+                x0, y0 = corners[idx]
+                x1, y1 = corners[idx + 1]
+                dx, dy = x1 - x0, y1 - y0
+                length = max(1.0, math.hypot(dx, dy))
+                nx, ny = -dy / length, dx / length
+                steps = max(1, int(math.ceil(length / satin_step_px)))
+                for s in range(steps + 1):
+                    t = s / steps
+                    cx_p = x0 + dx * t
+                    cy_p = y0 + dy * t
+                    side = half_w_px if s % 2 == 0 else -half_w_px
+                    sx = cx_p + nx * side
+                    sy = cy_p + ny * side
+                    pattern.stitch_abs(int(round(sx * scale_x)), int(round(sy * scale_y)))
+                    total_stitches += 1
+        else:
+            n_needles = (
+                estimate_auto_colors(arr[:, :, :3], fg_mask, max_colors=8)
+                if color_mode == "auto"
+                else max(1, min(15, int(needles)))
+            )
+            rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
+            quant = rgb_img.quantize(colors=n_needles, method=Image.Quantize.MEDIANCUT)
+            q_idx = np.array(quant, dtype=np.int32)
+
+            rad = math.radians(float(angle_deg))
+            cos_a, sin_a = math.cos(rad), math.sin(rad)
+            diag = int(math.hypot(work_w, work_h))
+            row_step_px = max(1.0, step_val * px_per_mm)
+            seg_step_px = max(1.0, stitch_len_mm * px_per_mm)
+
+            used_colors = 0
+            for ci in range(n_needles):
+                cmask = fg_mask & (q_idx == ci)
+                if np.sum(cmask) < 12:
+                    continue
+                if used_colors > 0:
+                    pattern.color_change()
+                used_colors += 1
+
+                cx, cy = work_w / 2.0, work_h / 2.0
+                row_idx = 0
+                y_r = -diag / 2.0
+                while y_r <= diag / 2.0:
+                    x_r_vals = np.arange(-diag / 2.0, diag / 2.0 + 1.0, 1.0)
+                    if row_idx % 2 == 1:
+                        x_r_vals = x_r_vals[::-1]
+
+                    runs = []
+                    in_run = False
+                    run_start = None
+                    last_pt = None
+                    for x_r in x_r_vals:
+                        x = int(round(cx + x_r * cos_a - y_r * sin_a))
+                        y = int(round(cy + x_r * sin_a + y_r * cos_a))
+                        hit = 0 <= x < work_w and 0 <= y < work_h and cmask[y, x]
+                        if hit:
+                            if not in_run:
+                                in_run = True
+                                run_start = (x, y)
+                            last_pt = (x, y)
+                        else:
+                            if in_run and run_start and last_pt:
+                                runs.append((run_start, last_pt))
+                            in_run = False
+                    if in_run and run_start and last_pt:
+                        runs.append((run_start, last_pt))
+
+                    for (x0, y0), (x1, y1) in runs:
+                        length = math.hypot(x1 - x0, y1 - y0)
+                        steps = max(1, int(math.ceil(length / seg_step_px)))
+                        pattern.jump_abs(int(round(x0 * scale_x)), int(round(y0 * scale_y)))
+                        for s in range(steps + 1):
+                            t = s / steps
+                            px = x0 + (x1 - x0) * t
+                            py = y0 + (y1 - y0) * t
+                            pattern.stitch_abs(int(round(px * scale_x)), int(round(py * scale_y)))
                             total_stitches += 1
 
-                row_idx += 1
-                y_r += row_step_px
+                    row_idx += 1
+                    y_r += row_step_px
 
         if total_stitches == 0:
-            return JSONResponse(status_code=400, content={"error": "مسیر دوختی تولید نشد؛ اندازه طرح را بزرگ‌تر کنید."})
+            return JSONResponse(status_code=400, content={"error": "مسیر دوختی تولید نشد."})
+
+        # محاسبه تقریبی صرفه‌جویی نسبت به حالت پر‌تراکم (0.32mm)
+        saved_stitches = 0
+        saved_pct = 0
+        saved_min = 0.0
+        if run_size == "high" and int(applique) == 0:
+            dense_baseline = int(round(total_stitches * (step_val / 0.32)))
+            saved_stitches = max(0, dense_baseline - total_stitches)
+            saved_pct = int(round((saved_stitches / max(1, dense_baseline)) * 100))
+            saved_min = round(saved_stitches / 750.0, 1)
 
         pattern.end()
         out_buf = BytesIO()
@@ -397,6 +485,11 @@ async def to_dst(
                 "Content-Disposition": 'attachment; filename="elmin_design.dst"',
                 "X-Elmin-Stitch-Count": str(total_stitches),
                 "X-Elmin-Needle-Count": str(max(1, used_colors)),
+                "X-Elmin-Saved-Stitches": str(saved_stitches),
+                "X-Elmin-Saved-Percent": str(saved_pct),
+                "X-Elmin-Saved-Minutes": str(saved_min),
+                "X-Elmin-Stitch-Type": "applique" if int(applique) == 1 else selected_stitch,
+                "X-Elmin-Pull-Comp": str(pull_comp_mm),
             },
         )
     except Exception as e:
