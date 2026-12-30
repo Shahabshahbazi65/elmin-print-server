@@ -24,31 +24,70 @@ app.add_middleware(
 
 DPI = 300
 
-# تنظیمات تخصصی پارچه‌های تابستانی پنبه یکرو و لاکرا
+# تنظیمات تخصصی پارچه‌ها برای گلدوزی
 FABRIC_PROFILES = {
     "jersey_30": {
         "label": "پنبه یکرو ۳۰ (تیشرت)",
         "density_mm": 0.42,
         "pull_comp_mm": 0.35,
         "underlay": "center_edge",
+        "row_step": 1,
+        "stabilizer": "لایی کات‌اِوی (بریدنی)",
+        "needle": "سرگرد 70/10 یا 75/11",
     },
     "jersey_28": {
         "label": "پنبه یکرو ۲۸ (تیشرت)",
         "density_mm": 0.40,
         "pull_comp_mm": 0.32,
         "underlay": "center_edge",
+        "row_step": 1,
+        "stabilizer": "لایی کات‌اِوی (بریدنی)",
+        "needle": "سرگرد 70/10 یا 75/11",
     },
     "lycra_30": {
         "label": "پنبه یکرو لاکرا ۳۰ (شلوار)",
         "density_mm": 0.45,
         "pull_comp_mm": 0.45,
         "underlay": "zigzag",
+        "row_step": 2,
+        "stabilizer": "لایی کات‌اِوی محکم",
+        "needle": "سرگرد 75/11",
     },
     "lycra_28": {
         "label": "پنبه یکرو لاکرا ۲۸ (شلوار)",
         "density_mm": 0.43,
         "pull_comp_mm": 0.42,
         "underlay": "zigzag",
+        "row_step": 2,
+        "stabilizer": "لایی کات‌اِوی محکم",
+        "needle": "سرگرد 75/11",
+    },
+    "interlock": {
+        "label": "پنبه دورو (Interlock)",
+        "density_mm": 0.40,
+        "pull_comp_mm": 0.30,
+        "underlay": "edge_zigzag",
+        "row_step": 1,
+        "stabilizer": "لایی کات‌اِوی یا تیر‌اِوی محکم",
+        "needle": "سرگرد 75/11",
+    },
+    "dors_2": {
+        "label": "دورس دو نخ",
+        "density_mm": 0.38,
+        "pull_comp_mm": 0.35,
+        "underlay": "edge_tatami",
+        "row_step": 1,
+        "stabilizer": "لایی کات‌اِوی + سلفون آب‌شو (در صورت پرز)",
+        "needle": "سرگرد 75/11",
+    },
+    "dors_3": {
+        "label": "دورس سه نخ (ضخیم)",
+        "density_mm": 0.36,
+        "pull_comp_mm": 0.38,
+        "underlay": "double_zigzag",
+        "row_step": 1,
+        "stabilizer": "لایی کات‌اِوی ضخیم + سلفون آب‌شو روی طرح",
+        "needle": "سرگرد 75/11 یا 80/12",
     },
 }
 
@@ -166,6 +205,33 @@ def add_rect_outline_stitches(pattern: pyembroidery.EmbPattern, x0: int, y0: int
             pattern.add_stitch_absolute(cmd, px, py)
 
 
+def add_underlay_grid(
+    pattern: pyembroidery.EmbPattern,
+    mask: np.ndarray,
+    scale_x: float,
+    scale_y: float,
+    half_w: float,
+    half_h: float,
+    step: int = 4,
+):
+    """افزودن زیرسازی (آندرلی) عمودی/شبکه‌ای برای دورو و دورس."""
+    grid_h, grid_w = mask.shape
+    first_pt = True
+    for x in range(0, grid_w, step):
+        col_ys = np.where(mask[:, x])[0]
+        if len(col_ys) < 2:
+            continue
+        px = int(x * scale_x - half_w)
+        y_start = int(col_ys[0] * scale_y - half_h)
+        y_end = int(col_ys[-1] * scale_y - half_h)
+        if first_pt:
+            pattern.add_stitch_absolute(pyembroidery.JUMP, px, y_start)
+            first_pt = False
+        else:
+            pattern.add_stitch_absolute(pyembroidery.STITCH, px, y_start)
+        pattern.add_stitch_absolute(pyembroidery.STITCH, px, y_end)
+
+
 @app.get("/")
 def health():
     return {
@@ -219,6 +285,8 @@ async def analyze_embroidery(
         "density_mm": profile["density_mm"],
         "pull_comp_mm": profile["pull_comp_mm"],
         "underlay": profile["underlay"],
+        "stabilizer": profile["stabilizer"],
+        "needle": profile["needle"],
         "applique": applique,
         "needle_count": len(colors),
         "colors_hex": [f"#{r:02X}{g:02X}{b:02X}" for r, g, b in colors],
@@ -239,11 +307,9 @@ async def generate_dst(
     img = remove_bg_rgba(img, tolerance=40)
     profile = FABRIC_PROFILES.get(fabric, FABRIC_PROFILES["jersey_30"])
 
-    # 1 میلی‌متر در pyembroidery برابر با 10 واحد (0.1mm)
     target_w_mm = max(20.0, float(width_cm) * 10.0)
     target_h_mm = target_w_mm * (img.height / max(1, img.width))
 
-    # نمونه کوچک‌تر برای تبدیل سریع به مسیرهای دوخت تمیز
     grid_w = 120
     grid_h = max(20, int(round(grid_w * (img.height / max(1, img.width)))))
     small = img.resize((grid_w, grid_h), Image.Resampling.LANCZOS)
@@ -257,13 +323,12 @@ async def generate_dst(
     half_w = (target_w_mm * 10.0) / 2.0
     half_h = (target_h_mm * 10.0) / 2.0
 
-    # تعیین تراکم بر اساس پارچه
-    row_step = 2 if profile["density_mm"] >= 0.43 else 1
+    row_step = profile.get("row_step", 1)
     pull_units = int(round(profile["pull_comp_mm"] * 10.0))
+    underlay_type = profile.get("underlay", "center_edge")
 
     pattern = pyembroidery.EmbPattern()
 
-    # اگر حالت تکه‌دوزی/اپلیکه فعال باشد: ایست دوخت اول (محل پارچه) و ایست دوم (تثبیت)
     if applique:
         ys, xs = np.where(alpha)
         if len(xs) > 0:
@@ -276,7 +341,6 @@ async def generate_dst(
             add_rect_outline_stitches(pattern, bx0, by0, bx1, by1, step=14)
             pattern.add_command(pyembroidery.COLOR_CHANGE)
 
-    # دوخت هر رنگ روی یک سوزن مجزا
     for c_idx, (cr, cg, cb) in enumerate(colors):
         if c_idx > 0:
             pattern.add_command(pyembroidery.COLOR_CHANGE)
@@ -286,17 +350,17 @@ async def generate_dst(
             + (rgb[:, :, 1].astype(np.float32) - cg) ** 2
             + (rgb[:, :, 2].astype(np.float32) - cb) ** 2
         )
-        # پیدا کردن نزدیک‌ترین پیکسل‌ها به این رنگ
-        if len(colors) == 1:
-            mask = alpha
-        else:
-            mask = alpha & (dists < 65.0)
+        mask = alpha if len(colors) == 1 else (alpha & (dists < 65.0))
 
         ys, xs = np.where(mask)
         if len(xs) == 0:
             continue
 
-        # تشخیص هوشمند نوع دوخت (ساتن برای نوارهای باریک / تاتامی برای سطوح پهن)
+        # زیرسازی تقویتی برای پنبه دورو و دورس
+        if underlay_type in ("edge_zigzag", "edge_tatami", "double_zigzag"):
+            u_step = 3 if underlay_type == "double_zigzag" else 5
+            add_underlay_grid(pattern, mask, scale_x, scale_y, half_w, half_h, step=u_step)
+
         use_satin = stitch_mode == "satin" or (stitch_mode == "auto" and len(xs) < (grid_w * grid_h * 0.08))
 
         first_point = True
@@ -305,7 +369,6 @@ async def generate_dst(
             if len(row_xs) == 0:
                 continue
 
-            # تقسیم ردیف به بازه‌های پیوسته
             splits = np.where(np.diff(row_xs) > 2)[0] + 1
             segments = np.split(row_xs, splits)
             if (y // row_step) % 2 == 1:
