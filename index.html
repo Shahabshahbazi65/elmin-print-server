@@ -24,21 +24,21 @@
       color: var(--text);
       min-height: 100vh;
     }
-    .container { max-width: 560px; margin: 0 auto; }
-    h1 { font-size: 1.2rem; text-align: center; margin: 6px 0 14px; }
+    .container { max-width: 580px; margin: 0 auto; }
+    h1 { font-size: 1.15rem; text-align: center; margin: 6px 0 12px; }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
       margin-bottom: 12px;
     }
     .tab-btn {
       background: var(--card);
       color: var(--muted);
       border: 1px solid var(--border);
-      padding: 10px 6px;
+      padding: 9px 4px;
       border-radius: 10px;
-      font-size: 0.9rem;
+      font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -51,54 +51,73 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
+      padding: 12px;
       margin-bottom: 12px;
     }
     .hidden { display: none !important; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 8px 0 4px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 8px 0 4px; }
     input[type="text"], input[type="number"], select, textarea {
       width: 100%;
-      padding: 10px;
+      padding: 9px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0f172a;
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
-    textarea { min-height: 76px; resize: vertical; }
+    input[type="color"] {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0f172a;
+      padding: 2px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    textarea { min-height: 70px; resize: vertical; }
     .btn {
       width: 100%;
-      padding: 12px;
+      padding: 11px;
       border: none;
       border-radius: 10px;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 700;
       color: #fff;
       background: var(--primary);
       cursor: pointer;
-      margin-top: 10px;
+      margin-top: 8px;
     }
     .btn.green { background: var(--accent); }
     .btn.orange { background: var(--warn); color: #111827; }
-    .btn:disabled { opacity: 0.55; }
+    .btn.gray { background: #334155; }
+    .btn.red { background: var(--danger); }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .btn-row .btn { margin-top: 0; font-size: 0.78rem; padding: 8px 4px; }
+    .btn.active-tool { outline: 2px solid #fff; background: #2563eb; }
     .preview-box {
       background: repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%) 50% / 16px 16px;
       border: 1px dashed var(--border);
       border-radius: 12px;
-      min-height: 180px;
+      min-height: 220px;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      padding: 8px;
-      margin-top: 10px;
+      padding: 6px;
+      margin-top: 8px;
+      touch-action: none;
     }
-    .preview-box img { max-width: 100%; max-height: 290px; border-radius: 8px; }
+    canvas {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 6px;
+      display: block;
+    }
     .row { display: flex; gap: 8px; }
     .row > div { flex: 1; }
     .status {
-      font-size: 0.84rem;
-      margin-top: 10px;
+      font-size: 0.82rem;
+      margin-top: 8px;
       padding: 10px;
       border-radius: 10px;
       background: #0b1220;
@@ -118,7 +137,7 @@
       align-items: center;
       gap: 8px;
       margin-top: 10px;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       color: var(--text);
     }
     .checkbox-line input { width: auto; }
@@ -132,20 +151,109 @@
       <label for="imageInput">انتخاب عکس / طرح</label>
       <input id="imageInput" type="file" accept="image/*" />
       <div class="preview-box" id="previewBox">
-        <span style="color: var(--muted); font-size: 0.85rem;">هنوز عکسی انتخاب نشده است</span>
+        <canvas id="editorCanvas" class="hidden"></canvas>
+        <span id="emptyHint" style="color: var(--muted); font-size: 0.85rem;">هنوز عکسی انتخاب نشده است</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn gray" id="btnUndo">↩ بازگشت (Undo)</button>
+        <button class="btn gray" id="btnReset">🔄 عکس اصلی</button>
+        <button class="btn green" id="btnSaveImg">💾 ذخیره تصویر</button>
       </div>
     </div>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="dtf">چاپ DTF</button>
-      <button class="tab-btn" data-tab="emb">گلدوزی (DST)</button>
-      <button class="tab-btn" data-tab="ai">ویرایش AI</button>
+      <button class="tab-btn active" data-tab="edit">ویرایش دقیق</button>
+      <button class="tab-btn" data-tab="dtf">چاپ DTF</button>
+      <button class="tab-btn" data-tab="emb">گلدوزی DST</button>
+      <button class="tab-btn" data-tab="ai">هوش مصنوعی</button>
     </div>
 
-    <!-- DTF -->
-    <div class="card" id="tab-dtf">
-      <label for="dtfWidth">عرض چاپ (سانتی‌متر)</label>
-      <input id="dtfWidth" type="number" step="0.5" min="2" max="60" value="25" />
+    <!-- تب ویرایش دقیق (رنگ موضعی، پاک‌کن، متن و هلالی) -->
+    <div class="card" id="tab-edit">
+      <label>ابزار روی عکس (روی تصویر لمس کنید)</label>
+      <div class="btn-row">
+        <button class="btn active-tool" id="toolFill">🪣 تغییر رنگ با لمس</button>
+        <button class="btn gray" id="toolBrush">🖌 قلم رنگ</button>
+        <button class="btn gray" id="toolErase">🧹 پاک‌کن متن</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="paintColor">رنگ انتخابی</label>
+          <input id="paintColor" type="color" value="#00c853" />
+        </div>
+        <div>
+          <label for="fillTol">حساسیت تغییر رنگ (<span id="tolVal">55</span>)</label>
+          <input id="fillTol" type="range" min="10" max="130" value="55" />
+        </div>
+      </div>
+
+      <label for="brushSize">اندازه قلم / پاک‌کن (<span id="brushVal">24</span>px)</label>
+      <input id="brushSize" type="range" min="4" max="80" value="24" />
+
+      <hr style="border-color: var(--border); margin: 12px 0;" />
+
+      <label for="customText">افزودن متن جدید روی طرح (روی DTF و گلدوزی اعمال می‌شود)</label>
+      <input id="customText" type="text" placeholder="مثال: Spice It Up یا نام برند..." />
+
+      <div class="row">
+        <div>
+          <label for="textColor">رنگ متن</label>
+          <input id="textColor" type="color" value="#1e3a8a" />
+        </div>
+        <div>
+          <label for="textFont">نوع فونت</label>
+          <select id="textFont">
+            <option value="Arial Black, sans-serif">ضخیم مدرن</option>
+            <option value="Tahoma, sans-serif">ساده / فارسی تاهوما</option>
+            <option value="Georgia, serif">کلاسیک (Serif)</option>
+            <option value="Impact, sans-serif">پوستری (Impact)</option>
+            <option value="Courier New, monospace">تایپی</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="textSize">اندازه (<span id="tSizeVal">48</span>px)</label>
+          <input id="textSize" type="range" min="14" max="160" value="48" />
+        </div>
+        <div>
+          <label for="textArc">هلالی کردن (<span id="tArcVal">0</span>)</label>
+          <input id="textArc" type="range" min="-100" max="100" value="0" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="textX">موقعیت افقی X</label>
+          <input id="textX" type="range" min="0" max="100" value="50" />
+        </div>
+        <div>
+          <label for="textY">موقعیت عمودی Y</label>
+          <input id="textY" type="range" min="0" max="100" value="18" />
+        </div>
+      </div>
+
+      <button class="btn green" id="btnApplyText">✅ تثبیت متن روی طرح</button>
+    </div>
+
+    <!-- تب DTF -->
+    <div class="card hidden" id="tab-dtf">
+      <div class="row">
+        <div>
+          <label for="dtfWidth">عرض چاپ (سانتی‌متر)</label>
+          <input id="dtfWidth" type="number" step="0.5" min="2" max="60" value="30" />
+        </div>
+        <div>
+          <label for="dtfHeight">ارتفاع چاپ (سانتی‌متر)</label>
+          <input id="dtfHeight" type="number" step="0.5" min="2" max="80" value="30" />
+        </div>
+      </div>
+      <label class="checkbox-line">
+        <input id="dtfLockRatio" type="checkbox" checked />
+        قفل تناسب عرض و ارتفاع
+      </label>
       <label class="checkbox-line">
         <input id="dtfRemoveBg" type="checkbox" checked />
         حذف خودکار پس‌زمینه
@@ -153,7 +261,7 @@
       <button class="btn green" id="btnDtf">آماده‌سازی و ذخیره PNG 300DPI</button>
     </div>
 
-    <!-- Embroidery -->
+    <!-- تب گلدوزی -->
     <div class="card hidden" id="tab-emb">
       <label for="embFabric">نوع پارچه تابستانی</label>
       <select id="embFabric">
@@ -169,17 +277,25 @@
           <input id="embWidth" type="number" step="0.5" min="2" max="40" value="10" />
         </div>
         <div>
-          <label for="embColors">تعداد سوزن/رنگ</label>
-          <input id="embColors" type="number" min="1" max="12" value="6" />
+          <label for="embHeight">ارتفاع گلدوزی (cm)</label>
+          <input id="embHeight" type="number" step="0.5" min="2" max="40" value="10" />
         </div>
       </div>
 
-      <label for="embMode">نوع دوخت</label>
-      <select id="embMode">
-        <option value="auto">تشخیص هوشمند (ساتن / تاتامی)</option>
-        <option value="satin">دوخت ساتن (باریک/برجسته)</option>
-        <option value="tatami">دوخت تاتامی (سطح پهن)</option>
-      </select>
+      <div class="row">
+        <div>
+          <label for="embColors">تعداد سوزن/رنگ</label>
+          <input id="embColors" type="number" min="1" max="12" value="6" />
+        </div>
+        <div>
+          <label for="embMode">نوع دوخت</label>
+          <select id="embMode">
+            <option value="auto">هوشمند (ساتن/تاتامی)</option>
+            <option value="satin">ساتن</option>
+            <option value="tatami">تاتامی</option>
+          </select>
+        </div>
+      </div>
 
       <label class="checkbox-line">
         <input id="embApplique" type="checkbox" />
@@ -191,11 +307,11 @@
       <div class="swatches" id="swatchBox"></div>
     </div>
 
-    <!-- AI Edit -->
+    <!-- تب هوش مصنوعی -->
     <div class="card hidden" id="tab-ai">
       <button class="btn orange" id="btnFlatten">صاف کردن طرح روی زمینه سفید (AI / داخلی)</button>
       <label for="aiPrompt">دستور ویرایش (فارسی یا انگلیسی)</label>
-      <textarea id="aiPrompt" placeholder="مثال: رنگ کلاه را قرمز کن"></textarea>
+      <textarea id="aiPrompt" placeholder="مثال: رنگ فلفل سمت چپ را زرد کن"></textarea>
       <button class="btn" id="btnAiEdit">اجرای دستور ویرایش (AI)</button>
     </div>
 
@@ -204,43 +320,289 @@
 
   <script>
     const API_BASE = "https://elmin-print-server.onrender.com";
-    let currentFile = null;
 
     const imageInput = document.getElementById("imageInput");
-    const previewBox = document.getElementById("previewBox");
+    const canvas = document.getElementById("editorCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const emptyHint = document.getElementById("emptyHint");
     const statusBox = document.getElementById("statusBox");
     const swatchBox = document.getElementById("swatchBox");
 
-    function setStatus(msg) {
-      statusBox.textContent = msg;
+    let hasImage = false;
+    let originalDataUrl = null;
+    let historyStack = [];
+    let activeTool = "fill"; // fill | brush | erase
+    let isDrawing = false;
+    let aspectRatio = 1;
+
+    function setStatus(msg) { statusBox.textContent = msg; }
+
+    function pushHistory() {
+      if (!hasImage) return;
+      if (historyStack.length >= 15) historyStack.shift();
+      historyStack.push(canvas.toDataURL("image/png"));
     }
 
-    function showPreviewBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      previewBox.innerHTML = `<img src="${url}" alt="پیش‌نمایش" />`;
-      currentFile = new File([blob], filename || "elmin-edited.png", { type: blob.type || "image/png" });
+    function syncDimensionsFromRatio() {
+      const dw = parseFloat(document.getElementById("dtfWidth").value) || 30;
+      const ew = parseFloat(document.getElementById("embWidth").value) || 10;
+      document.getElementById("dtfHeight").value = (dw * aspectRatio).toFixed(1);
+      document.getElementById("embHeight").value = (ew * aspectRatio).toFixed(1);
     }
 
-    // تب‌بندی
+    document.getElementById("dtfWidth").addEventListener("input", (e) => {
+      if (document.getElementById("dtfLockRatio").checked) {
+        const w = parseFloat(e.target.value) || 0;
+        document.getElementById("dtfHeight").value = (w * aspectRatio).toFixed(1);
+      }
+    });
+    document.getElementById("dtfHeight").addEventListener("input", (e) => {
+      if (document.getElementById("dtfLockRatio").checked && aspectRatio > 0) {
+        const h = parseFloat(e.target.value) || 0;
+        document.getElementById("dtfWidth").value = (h / aspectRatio).toFixed(1);
+      }
+    });
+    document.getElementById("embWidth").addEventListener("input", (e) => {
+      const w = parseFloat(e.target.value) || 0;
+      document.getElementById("embHeight").value = (w * aspectRatio).toFixed(1);
+    });
+    document.getElementById("embHeight").addEventListener("input", (e) => {
+      if (aspectRatio > 0) {
+        const h = parseFloat(e.target.value) || 0;
+        document.getElementById("embWidth").value = (h / aspectRatio).toFixed(1);
+      }
+    });
+
+    // تب‌ها
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const target = btn.dataset.tab;
-        ["dtf", "emb", "ai"].forEach((id) => {
+        ["edit", "dtf", "emb", "ai"].forEach((id) => {
           document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== target);
         });
       });
     });
 
+    // ابزارها
+    function setTool(t) {
+      activeTool = t;
+      [["toolFill","fill"],["toolBrush","brush"],["toolErase","erase"]].forEach(([id, name]) => {
+        document.getElementById(id).classList.toggle("active-tool", name === t);
+        document.getElementById(id).classList.toggle("gray", name !== t);
+      });
+    }
+    document.getElementById("toolFill").onclick = () => setTool("fill");
+    document.getElementById("toolBrush").onclick = () => setTool("brush");
+    document.getElementById("toolErase").onclick = () => setTool("erase");
+
+    document.getElementById("fillTol").oninput = (e) => document.getElementById("tolVal").textContent = e.target.value;
+    document.getElementById("brushSize").oninput = (e) => document.getElementById("brushVal").textContent = e.target.value;
+    document.getElementById("textSize").oninput = (e) => document.getElementById("tSizeVal").textContent = e.target.value;
+    document.getElementById("textArc").oninput = (e) => document.getElementById("tArcVal").textContent = e.target.value;
+
+    function loadImageToCanvas(src, saveAsOriginal = false) {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 900;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > maxSide) {
+          const s = maxSide / Math.max(w, h);
+          w = Math.round(w * s);
+          h = Math.round(h * s);
+        }
+        canvas.width = w;
+        canvas.height = h;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.classList.remove("hidden");
+        emptyHint.classList.add("hidden");
+        hasImage = true;
+        aspectRatio = h / Math.max(1, w);
+        syncDimensionsFromRatio();
+        if (saveAsOriginal) {
+          originalDataUrl = canvas.toDataURL("image/png");
+          historyStack = [];
+        }
+      };
+      img.src = src;
+    }
+
     imageInput.addEventListener("change", () => {
       const file = imageInput.files[0];
       if (!file) return;
-      currentFile = file;
-      const url = URL.createObjectURL(file);
-      previewBox.innerHTML = `<img src="${url}" alt="طرح انتخابی" />`;
-      setStatus(`طرح «${file.name}» بارگذاری شد.`);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        loadImageToCanvas(e.target.result, true);
+        setStatus(`طرح «${file.name}» بارگذاری شد. می‌توانید مستقیم روی عکس تغییر رنگ یا ویرایش انجام دهید.`);
+      };
+      reader.readAsDataURL(file);
     });
+
+    document.getElementById("btnUndo").onclick = () => {
+      if (!historyStack.length) return setStatus("تاریخچه خالی است.");
+      loadImageToCanvas(historyStack.pop(), false);
+      setStatus("یک مرحله به عقب بازگردانده شد.");
+    };
+
+    document.getElementById("btnReset").onclick = () => {
+      if (!originalDataUrl) return;
+      pushHistory();
+      loadImageToCanvas(originalDataUrl, false);
+      setStatus("عکس به حالت اولیه برگشت.");
+    };
+
+    function getCanvasPoint(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: Math.floor(((clientX - rect.left) / rect.width) * canvas.width),
+        y: Math.floor(((clientY - rect.top) / rect.height) * canvas.height),
+      };
+    }
+
+    function hexToRgb(hex) {
+      const h = hex.replace("#", "");
+      return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+    }
+
+    // تغییر رنگ موضعی متصل (فقط همان فلفل یا حرفی که لمس می‌کنید)
+    function floodFill(startX, startY, fillRgb, tol) {
+      const w = canvas.width, h = canvas.height;
+      if (startX < 0 || startY < 0 || startX >= w || startY >= h) return;
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const idx = (startY * w + startX) * 4;
+      const tr = data[idx], tg = data[idx+1], tb = data[idx+2], ta = data[idx+3];
+      if (ta < 20) return;
+
+      const visited = new Uint8Array(w * h);
+      const stack = [startX, startY];
+      const tolSq = tol * tol * 3;
+
+      while (stack.length) {
+        const y = stack.pop();
+        const x = stack.pop();
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const p = y * w + x;
+        if (visited[p]) continue;
+        const i = p * 4;
+        const dr = data[i] - tr;
+        const dg = data[i+1] - tg;
+        const db = data[i+2] - tb;
+        if (data[i+3] < 20 || (dr*dr + dg*dg + db*db) > tolSq) continue;
+        visited[p] = 1;
+        // حفظ سایه‌روشن طبیعی (مخصوصاً برای فلفل‌ها)
+        const lum = (data[i]*0.299 + data[i+1]*0.587 + data[i+2]*0.114) / Math.max(20, (tr*0.299 + tg*0.587 + tb*0.114));
+        const factor = Math.max(0.35, Math.min(1.45, lum));
+        data[i] = Math.min(255, Math.round(fillRgb[0] * factor));
+        data[i+1] = Math.min(255, Math.round(fillRgb[1] * factor));
+        data[i+2] = Math.min(255, Math.round(fillRgb[2] * factor));
+        stack.push(x+1, y, x-1, y, x, y+1, x, y-1);
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function applyBrushAt(x, y) {
+      const size = parseInt(document.getElementById("brushSize").value, 10);
+      ctx.save();
+      if (activeTool === "erase") {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = document.getElementById("paintColor").value;
+        ctx.beginPath();
+        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function onStart(e) {
+      if (!hasImage) return;
+      e.preventDefault();
+      const pt = getCanvasPoint(e);
+      pushHistory();
+      if (activeTool === "fill") {
+        const rgb = hexToRgb(document.getElementById("paintColor").value);
+        const tol = parseInt(document.getElementById("fillTol").value, 10);
+        floodFill(pt.x, pt.y, rgb, tol);
+        setStatus("رنگ بخش انتخاب‌شده تغییر کرد.");
+      } else {
+        isDrawing = true;
+        applyBrushAt(pt.x, pt.y);
+      }
+    }
+    function onMove(e) {
+      if (!isDrawing || !hasImage) return;
+      e.preventDefault();
+      const pt = getCanvasPoint(e);
+      applyBrushAt(pt.x, pt.y);
+    }
+    function onEnd() { isDrawing = false; }
+
+    canvas.addEventListener("mousedown", onStart);
+    canvas.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onEnd);
+    canvas.addEventListener("touchstart", onStart, { passive: false });
+    canvas.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onEnd);
+
+    // افزودن متن صاف یا هلالی
+    document.getElementById("btnApplyText").addEventListener("click", () => {
+      if (!hasImage) return setStatus("ابتدا یک عکس انتخاب کنید.");
+      const txt = document.getElementById("customText").value;
+      if (!txt.trim()) return setStatus("لطفاً متنی را تایپ کنید.");
+      pushHistory();
+      const color = document.getElementById("textColor").value;
+      const font = document.getElementById("textFont").value;
+      const size = parseInt(document.getElementById("textSize").value, 10);
+      const arc = parseInt(document.getElementById("textArc").value, 10);
+      const cx = (parseInt(document.getElementById("textX").value, 10) / 100) * canvas.width;
+      const cy = (parseInt(document.getElementById("textY").value, 10) / 100) * canvas.height;
+
+      ctx.save();
+      ctx.font = `bold ${size}px ${font}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (arc === 0) {
+        ctx.fillText(txt, cx, cy);
+      } else {
+        const chars = txt.split("");
+        const totalWidth = ctx.measureText(txt).width;
+        const radius = Math.max(size * 1.5, (totalWidth * 180) / (Math.abs(arc) * 2.2 * Math.PI));
+        const sign = arc > 0 ? 1 : -1;
+        const angleRange = totalWidth / radius;
+        let currentAngle = -angleRange / 2;
+
+        ctx.translate(cx, cy + sign * radius);
+        chars.forEach((ch) => {
+          const cw = ctx.measureText(ch).width;
+          const charAngle = cw / radius;
+          ctx.save();
+          ctx.rotate(sign * (currentAngle + charAngle / 2));
+          ctx.fillText(ch, 0, -sign * radius);
+          ctx.restore();
+          currentAngle += charAngle;
+        });
+      }
+      ctx.restore();
+      setStatus("متن روی طرح تثبیت شد (هم روی DTF و هم روی گلدوزی اعمال می‌شود).");
+    });
+
+    function canvasToFile(filename = "elmin-design.png") {
+      return new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+          resolve(new File([blob], filename, { type: "image/png" }));
+        }, "image/png");
+      });
+    }
 
     function blobToBase64(blob) {
       return new Promise((resolve, reject) => {
@@ -252,7 +614,6 @@
     }
 
     async function saveFile(blob, filename) {
-      // ذخیره بومی در Documents/ElminStudio داخل اپلیکیشن اندروید
       try {
         const cap = window.Capacitor;
         if (cap && cap.Plugins && cap.Plugins.Filesystem) {
@@ -266,17 +627,11 @@
           });
           setStatus(`ذخیره شد در Documents/${path}`);
           if (cap.Plugins.Share) {
-            await cap.Plugins.Share.share({
-              title: filename,
-              url: saved.uri,
-            });
+            await cap.Plugins.Share.share({ title: filename, url: saved.uri });
           }
           return;
         }
-      } catch (e) {
-        console.warn("Capacitor save fallback:", e);
-      }
-      // دانلود معمولی روی مرورگر
+      } catch (e) { console.warn(e); }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -288,41 +643,37 @@
       setStatus(`فایل ${filename} دانلود شد.`);
     }
 
-    function requireFile() {
-      if (!currentFile) {
-        setStatus("لطفاً ابتدا یک عکس انتخاب کنید.");
-        return false;
-      }
-      return true;
-    }
+    document.getElementById("btnSaveImg").onclick = async () => {
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
+      canvas.toBlob((b) => saveFile(b, `elmin-edited-${Date.now()}.png`), "image/png");
+    };
 
     // DTF
     document.getElementById("btnDtf").addEventListener("click", async () => {
-      if (!requireFile()) return;
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال آماده‌سازی فایل DTF 300DPI...");
       try {
         const fd = new FormData();
-        fd.append("file", currentFile);
+        fd.append("file", await canvasToFile("elmin-dtf.png"));
         fd.append("width_cm", document.getElementById("dtfWidth").value);
         fd.append("remove_bg", document.getElementById("dtfRemoveBg").checked ? "true" : "false");
 
         const res = await fetch(`${API_BASE}/prepare-dtf`, { method: "POST", body: fd });
         if (!res.ok) throw new Error(await res.text());
         const blob = await res.blob();
-        showPreviewBlob(blob, "elmin-dtf-300dpi.png");
         await saveFile(blob, `elmin-dtf-${Date.now()}.png`);
       } catch (err) {
-        setStatus("خطا در آماده‌سازی DTF: " + err.message);
+        setStatus("خطا در ارتباط با سرور (اگر سرور در خواب بود ۳۰ ثانیه دیگر دوباره بزنید): " + err.message);
       }
     });
 
     // آنالیز گلدوزی
     document.getElementById("btnAnalyze").addEventListener("click", async () => {
-      if (!requireFile()) return;
-      setStatus("در حال آنالیز طرح و تنظیم تراکم...");
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
+      setStatus("در حال آنالیز طرح...");
       try {
         const fd = new FormData();
-        fd.append("file", currentFile);
+        fd.append("file", await canvasToFile("elmin-emb.png"));
         fd.append("fabric", document.getElementById("embFabric").value);
         fd.append("width_cm", document.getElementById("embWidth").value);
         fd.append("max_colors", document.getElementById("embColors").value);
@@ -343,17 +694,17 @@
           `تعداد سوزن/رنگ: ${data.needle_count} | تکه‌دوزی: ${data.applique ? "فعال" : "غیرفعال"}`
         );
       } catch (err) {
-        setStatus("خطا در آنالیز: " + err.message);
+        setStatus("خطا در آنالیز (ممکن است سرور Render در حال بیدار شدن باشد): " + err.message);
       }
     });
 
     // تولید DST
     document.getElementById("btnDst").addEventListener("click", async () => {
-      if (!requireFile()) return;
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال تولید فایل گلدوزی (DST)...");
       try {
         const fd = new FormData();
-        fd.append("file", currentFile);
+        fd.append("file", await canvasToFile("elmin-emb.png"));
         fd.append("width_cm", document.getElementById("embWidth").value);
         fd.append("fabric", document.getElementById("embFabric").value);
         fd.append("max_colors", document.getElementById("embColors").value);
@@ -371,19 +722,17 @@
 
     // صاف کردن طرح
     document.getElementById("btnFlatten").addEventListener("click", async () => {
-      if (!requireFile()) return;
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       setStatus("در حال صاف کردن و تمیزکاری طرح...");
       try {
         const fd = new FormData();
-        fd.append("file", currentFile);
+        fd.append("file", await canvasToFile("elmin-flat.png"));
         const res = await fetch(`${API_BASE}/ai-flatten`, { method: "POST", body: fd });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "خطای سرور");
-        }
+        if (!res.ok) throw new Error("خطای سرور");
         const blob = await res.blob();
-        showPreviewBlob(blob, "elmin-flattened.png");
-        setStatus("طرح با موفقیت صاف و روی زمینه سفید آماده شد.");
+        pushHistory();
+        loadImageToCanvas(URL.createObjectURL(blob), false);
+        setStatus("طرح با موفقیت صاف شد.");
       } catch (err) {
         setStatus("خطا: " + err.message);
       }
@@ -391,16 +740,13 @@
 
     // ویرایش AI
     document.getElementById("btnAiEdit").addEventListener("click", async () => {
-      if (!requireFile()) return;
+      if (!hasImage) return setStatus("ابتدا عکسی انتخاب کنید.");
       const instruction = document.getElementById("aiPrompt").value.trim();
-      if (!instruction) {
-        setStatus("لطفاً دستور ویرایش را بنویسید.");
-        return;
-      }
-      setStatus("در حال ترجمه دستور و ارسال به هوش مصنوعی...");
+      if (!instruction) return setStatus("لطفاً دستور ویرایش را بنویسید.");
+      setStatus("در حال ارسال به هوش مصنوعی...");
       try {
         const fd = new FormData();
-        fd.append("file", currentFile);
+        fd.append("file", await canvasToFile("elmin-ai.png"));
         fd.append("instruction", instruction);
         const res = await fetch(`${API_BASE}/ai-edit`, { method: "POST", body: fd });
         if (!res.ok) {
@@ -408,7 +754,8 @@
           throw new Error(data.error || "پاسخی از هوش مصنوعی دریافت نشد.");
         }
         const blob = await res.blob();
-        showPreviewBlob(blob, "elmin-ai-edited.png");
+        pushHistory();
+        loadImageToCanvas(URL.createObjectURL(blob), false);
         setStatus("ویرایش هوش مصنوعی انجام شد.");
       } catch (err) {
         setStatus(err.message);
