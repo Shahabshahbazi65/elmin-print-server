@@ -314,19 +314,15 @@ async def to_dst(
         if not np.any(fg_mask):
             return JSONResponse(status_code=400, content={"error": "هیچ طرحی روی تصویر پیدا نشد."})
 
-        # جبران کشش (Pull Compensation) بر اساس پنبه یکرو یا پنبه یکرو لاکرا
         pull_comp_mm = 0.38 if fabric == "jersey_lycra" else 0.30
-
-        # تشخیص خودکار نوع دوخت در حالت اتومات
         selected_stitch = auto_detect_stitch_type(fg_mask) if int(auto_stitch) == 1 else stitch_type
 
-        # تنظیم اقتصادی برای تیراژ بالا بدون توخالی شدن و جلوگیری از سوراخ شدن دور پارچه
         if selected_stitch == "satin":
             step_val = 0.42 if fabric == "jersey_lycra" else 0.40
             stitch_len_mm = 3.2
         else:
             step_val = 0.44 if fabric == "jersey_lycra" else 0.43
-            stitch_len_mm = 3.8  # بین 3.5 تا 4.0 mm برای کاهش بخیه و جلوگیری از سوراخ شدن پارچه
+            stitch_len_mm = 3.8
 
         if run_size == "medium":
             step_val = max(0.38, step_val - 0.02)
@@ -340,7 +336,6 @@ async def to_dst(
         total_stitches = 0
         used_colors = 1
 
-        # حالت تیکه‌دوزی (Appliqué): ۳ مرحله با ۲ توقف خودکار
         if int(applique) == 1:
             ys, xs = np.where(fg_mask)
             x_min, x_max = int(xs.min()), int(xs.max())
@@ -366,15 +361,12 @@ async def to_dst(
                         pattern.stitch_abs(int(round(px * scale_x)), int(round(py * scale_y)))
                         total_stitches += 1
 
-            # مرحله 1: دوخت خط جایگذاری (Placement Stitch) + توقف خودکار
             add_outline(step_px=4.0)
             pattern.stop()
 
-            # مرحله 2: دوخت تثبیت تیکه پارچه (Tack-down Stitch) + توقف خودکار برای برش اضافه پارچه
             add_outline(step_px=3.0)
             pattern.stop()
 
-            # مرحله 3: دوخت پایانی ساتن (عرض 3.2mm برای پوشش کامل لبه‌ها)
             half_w_px = (3.2 / 2.0) * px_per_mm
             satin_step_px = max(0.8, 0.42 * px_per_mm)
             for idx in range(len(corners) - 1):
@@ -463,7 +455,6 @@ async def to_dst(
         if total_stitches == 0:
             return JSONResponse(status_code=400, content={"error": "مسیر دوختی تولید نشد."})
 
-        # محاسبه تقریبی صرفه‌جویی نسبت به حالت پر‌تراکم (0.32mm)
         saved_stitches = 0
         saved_pct = 0
         saved_min = 0.0
