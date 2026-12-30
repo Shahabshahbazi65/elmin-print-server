@@ -1,17 +1,16 @@
-import os
 import base64
-import math
-import zipfile
+import os
+import re
 from io import BytesIO
+from typing import List, Tuple
 
 import numpy as np
-import requests
-from PIL import Image, ImageFilter
 import pyembroidery
-
+import requests
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from PIL import Image, ImageEnhance, ImageOps
 
 app = FastAPI(title="Elmin Print & Embroidery Server")
 
@@ -21,141 +20,344 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[
-        "X-Elmin-Stitch-Count",
-        "X-Elmin-Needle-Count",
-        "X-Elmin-Saved-Stitches",
-        "X-Elmin-Saved-Percent",
-        "X-Elmin-Saved-Minutes",
-        "X-Elmin-Stitch-Type",
-        "X-Elmin-Pull-Comp",
-    ],
 )
 
 DPI = 300
 
+# تنظیمات تخصصی پارچه‌های تابستانی پنبه یکرو و لاکرا
+FABRIC_PROFILES = {
+    "jersey_30": {
+        "label": "پنبه یکرو ۳۰ (تیشرت)",
+        "density_mm": 0.42,
+        "pull_comp_mm": 0.35,
+        "underlay": "center_edge",
+    },
+    "jersey_28": {
+        "label": "پنبه یکرو ۲۸ (تیشرت)",
+        "density_mm": 0.40,
+        "pull_comp_mm": 0.32,
+        "underlay": "center_edge",
+    },
+    "lycra_30": {
+        "label": "پنبه یکرو لاکرا ۳۰ (شلوار)",
+        "density_mm": 0.45,
+        "pull_comp_mm": 0.45,
+        "underlay": "zigzag",
+    },
+    "lycra_28": {
+        "label": "پنبه یکرو لاکرا ۲۸ (شلوار)",
+        "density_mm": 0.43,
+        "pull_comp_mm": 0.42,
+        "underlay": "zigzag",
+    },
+}
 
-def remove_bg_rgba(img: Image.Image, tolerance: int = 35) -> Image.Image:
+
+def remove_bg_rgba(img: Image.Image, tolerance: int = 40) -> Image.Image:
     rgba = img.convert("RGBA")
     arr = np.array(rgba, dtype=np.int16)
-    if np.any(arr[:, :, 3] < 200):
-        return rgba
-    bg = arr[0, 0, :3]
+    h, w, _ = arr.shape
+    corners = [arr[0, 0, :3], arr[0, w - 1, :3], arr[h - 1, 0, :3], arr[h - 1, w - 1, :3]]
+    bg = np.median(corners, axis=0)
     dist = np.sqrt(np.sum((arr[:, :, :3] - bg) ** 2, axis=2))
-    arr[dist <= tolerance, 3] = 0
+    mask = dist <= tolerance
+    arr[mask, 3] = 0
     return Image.fromarray(arr.astype(np.uint8), mode="RGBA")
 
 
-def cm_to_px(cm: float, dpi: int = DPI) -> int:
-    return max(16, int(round((float(cm) / 2.54) * dpi)))
+def resize_cm_to_px(img: Image.Image, width_cm: float, dpi: int = DPI) -> Image.Image:
+    target_w = max(50, int(round((width_cm / 2.54) * dpi)))
+    ratio = img.height / max(1, img.width)
+    target_h = max(50, int(round(target_w * ratio)))
+    return img.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
 
-def apply_choke(alpha_img: Image.Image, choke_px: int) -> Image.Image:
-    choke_px = max(0, min(10, int(choke_px)))
-    if choke_px == 0:
-        return alpha_img
-    return alpha_img.filter(ImageFilter.MinFilter(choke_px * 2 + 1))
+def detect_dominant_colors(img: Image.Image, max_colors: int = 6) -> List[Tuple[int, int, int]]:
+    rgba = img.convert("RGBA")
+    arr = np.array(rgba)
+    opaque = arr[arr[:, :, 3] > 120][:, :3]
+    if len(opaque) == 0:
+        return [(0, 0, 0)]
+    sample = Image.fromarray(opaque.reshape(-1, 1, 3), mode="RGB")
+    quant = sample.quantize(colors=max_colors, method=Image.Quantize.MEDIANCUT).convert("RGB")
+    colors = quant.getcolors(maxcolors=max_colors * 4) or []
+    colors.sort(key=lambda x: x[0], reverse=True)
+    return [c[1] for c in colors[:max_colors]]
 
 
-def save_layer_bytes(img: Image.Image, out_format: str) -> tuple[bytes, str]:
+def translate_fa_to_en(text: str) -> str:
+    """ترجمه خودکار دستور فارسی به انگلیسی قبل از ارسال به هوش مصنوعی."""
+    text = text.strip()
+    if not text or not re.search(r"[\u0600-\u06FF]", text):
+        return text
+    try:
+        r = requests.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": text, "langpair": "fa|en"},
+            timeout=10,
+        )
+        if r.status_code == 200:
+            translated = (r.json().get("responseData") or {}).get("translatedText", "").strip()
+            if translated:
+                return translated
+    except Exception:
+        pass
+    return text
+
+
+def smart_local_flatten(raw_bytes: bytes) -> bytes:
+    """صاف‌سازی و تمیزکاری هوشمند محلی (رایگان و بدون نیاز به API)."""
+    img = Image.open(BytesIO(raw_bytes)).convert("RGBA")
+    img = remove_bg_rgba(img, tolerance=42)
+
+    bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
+    bg.alpha_composite(img)
+    rgb = bg.convert("RGB")
+
+    rgb = ImageOps.autocontrast(rgb, cutoff=2)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.35)
+    rgb = ImageEnhance.Sharpness(rgb).enhance(1.6)
+    rgb = ImageEnhance.Color(rgb).enhance(1.15)
+
+    arr = np.array(rgb, dtype=np.uint8)
+    light_mask = (arr[:, :, 0] > 218) & (arr[:, :, 1] > 218) & (arr[:, :, 2] > 218)
+    arr[light_mask] = [255, 255, 255]
+
+    out = Image.fromarray(arr, mode="RGB")
     buf = BytesIO()
-    fmt = out_format.lower().strip()
-    if fmt in ("tif", "tiff"):
-        img.save(buf, format="TIFF", dpi=(DPI, DPI), compression="tiff_lzw")
-        return buf.getvalue(), "tif"
-    img.save(buf, format="PNG", dpi=(DPI, DPI))
-    return buf.getvalue(), "png"
+    out.save(buf, format="PNG", dpi=(DPI, DPI))
+    return buf.getvalue()
 
 
-def call_gemini_image(raw_bytes: bytes, prompt: str):
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        return JSONResponse(
-            status_code=500,
-            content={"error": "کلید GEMINI_API_KEY در تنظیمات Environment در Render تعریف نشده است."},
-        )
+def call_hf_image_edit(raw_bytes: bytes, prompt: str):
+    hf_token = os.getenv("HF_TOKEN", "").strip()
+    if not hf_token:
+        return None
 
-    try:
-        img = Image.open(BytesIO(raw_bytes)).convert("RGBA")
-        img.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-        png_buf = BytesIO()
-        img.save(png_buf, format="PNG")
-        b64_in = base64.b64encode(png_buf.getvalue()).decode("utf-8")
-    except Exception as e:
-        return JSONResponse(status_code=400, content={"error": f"فایل تصویر نامعتبر است: {e}"})
-
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-image").strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {"inlineData": {"mimeType": "image/png", "data": b64_in}},
-                ]
-            }
-        ],
-        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+    model = os.getenv("HF_MODEL", "timbrooks/instruct-pix2pix").strip()
+    url = f"https://router.huggingface.co/hf-inference/models/{model}"
+    headers = {
+        "Authorization": f"Bearer {hf_token}",
+        "Content-Type": "application/json",
     }
+    b64_in = base64.b64encode(raw_bytes).decode("utf-8")
+    payload = {"inputs": b64_in, "parameters": {"prompt": prompt}}
 
     try:
-        r = requests.post(url, json=payload, timeout=90)
-        if r.status_code != 200:
-            return JSONResponse(
-                status_code=502,
-                content={"error": f"خطای Gemini API ({r.status_code}) روی مدل {model}: {r.text[:300]}"},
-            )
+        r = requests.post(url, headers=headers, json=payload, timeout=90)
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+            return r.content
+    except Exception:
+        pass
+    return None
 
-        data = r.json()
-        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        for p in parts:
-            inline = p.get("inlineData") or p.get("inline_data")
-            if inline and inline.get("data"):
-                img_bytes = base64.b64decode(inline["data"])
-                return StreamingResponse(
-                    BytesIO(img_bytes),
-                    media_type=inline.get("mimeType") or inline.get("mime_type") or "image/png",
-                )
 
-        return JSONResponse(
-            status_code=502,
-            content={"error": "مدل تصویری برنگرداند. مقدار GEMINI_MODEL را در Render بررسی کنید."},
-        )
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+def add_rect_outline_stitches(pattern: pyembroidery.EmbPattern, x0: int, y0: int, x1: int, y1: int, step: int = 20):
+    pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    for i in range(len(pts) - 1):
+        ax, ay = pts[i]
+        bx, by = pts[i + 1]
+        dist = max(1, int(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5))
+        steps = max(1, dist // step)
+        for s in range(steps + 1):
+            px = int(ax + (bx - ax) * (s / steps))
+            py = int(ay + (by - ay) * (s / steps))
+            cmd = pyembroidery.JUMP if (i == 0 and s == 0) else pyembroidery.STITCH
+            pattern.add_stitch_absolute(cmd, px, py)
 
 
 @app.get("/")
-def health_check():
-    return {"status": "ok", "service": "elmin-print-server"}
+def health():
+    return {
+        "status": "ok",
+        "service": "Elmin Print & Embroidery Server",
+        "hf_configured": bool(os.getenv("HF_TOKEN", "").strip()),
+        "fabrics": list(FABRIC_PROFILES.keys()),
+    }
 
 
-@app.post("/remove-bg")
-async def remove_bg_endpoint(file: UploadFile = File(...), tolerance: int = Form(35)):
-    try:
-        raw = await file.read()
-        img = Image.open(BytesIO(raw)).convert("RGBA")
-        out = remove_bg_rgba(img, tolerance=tolerance)
-        buf = BytesIO()
-        out.save(buf, format="PNG", dpi=(DPI, DPI))
-        buf.seek(0)
-        return StreamingResponse(buf, media_type="image/png")
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+@app.post("/prepare-dtf")
+async def prepare_dtf(
+    file: UploadFile = File(...),
+    width_cm: float = Form(25.0),
+    remove_bg: bool = Form(True),
+):
+    raw = await file.read()
+    img = Image.open(BytesIO(raw)).convert("RGBA")
+    if remove_bg:
+        img = remove_bg_rgba(img, tolerance=40)
+    img = resize_cm_to_px(img, width_cm=width_cm, dpi=DPI)
+    buf = BytesIO()
+    img.save(buf, format="PNG", dpi=(DPI, DPI))
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="image/png",
+        headers={"Content-Disposition": 'attachment; filename="elmin-dtf-300dpi.png"'},
+    )
+
+
+@app.post("/analyze-embroidery")
+async def analyze_embroidery(
+    file: UploadFile = File(...),
+    fabric: str = Form("jersey_30"),
+    width_cm: float = Form(10.0),
+    max_colors: int = Form(6),
+    applique: bool = Form(False),
+):
+    raw = await file.read()
+    img = Image.open(BytesIO(raw)).convert("RGBA")
+    img = remove_bg_rgba(img, tolerance=40)
+    colors = detect_dominant_colors(img, max_colors=max(1, min(12, max_colors)))
+    profile = FABRIC_PROFILES.get(fabric, FABRIC_PROFILES["jersey_30"])
+    height_cm = round(width_cm * (img.height / max(1, img.width)), 2)
+
+    return {
+        "fabric": profile["label"],
+        "width_cm": width_cm,
+        "height_cm": height_cm,
+        "density_mm": profile["density_mm"],
+        "pull_comp_mm": profile["pull_comp_mm"],
+        "underlay": profile["underlay"],
+        "applique": applique,
+        "needle_count": len(colors),
+        "colors_hex": [f"#{r:02X}{g:02X}{b:02X}" for r, g, b in colors],
+    }
+
+
+@app.post("/generate-dst")
+async def generate_dst(
+    file: UploadFile = File(...),
+    width_cm: float = Form(10.0),
+    fabric: str = Form("jersey_30"),
+    max_colors: int = Form(6),
+    stitch_mode: str = Form("auto"),
+    applique: bool = Form(False),
+):
+    raw = await file.read()
+    img = Image.open(BytesIO(raw)).convert("RGBA")
+    img = remove_bg_rgba(img, tolerance=40)
+    profile = FABRIC_PROFILES.get(fabric, FABRIC_PROFILES["jersey_30"])
+
+    # 1 میلی‌متر در pyembroidery برابر با 10 واحد (0.1mm)
+    target_w_mm = max(20.0, float(width_cm) * 10.0)
+    target_h_mm = target_w_mm * (img.height / max(1, img.width))
+
+    # نمونه کوچک‌تر برای تبدیل سریع به مسیرهای دوخت تمیز
+    grid_w = 120
+    grid_h = max(20, int(round(grid_w * (img.height / max(1, img.width)))))
+    small = img.resize((grid_w, grid_h), Image.Resampling.LANCZOS)
+    arr = np.array(small)
+    alpha = arr[:, :, 3] > 110
+    rgb = arr[:, :, :3]
+
+    colors = detect_dominant_colors(small, max_colors=max(1, min(12, max_colors)))
+    scale_x = (target_w_mm * 10.0) / max(1, grid_w)
+    scale_y = (target_h_mm * 10.0) / max(1, grid_h)
+    half_w = (target_w_mm * 10.0) / 2.0
+    half_h = (target_h_mm * 10.0) / 2.0
+
+    # تعیین تراکم بر اساس پارچه
+    row_step = 2 if profile["density_mm"] >= 0.43 else 1
+    pull_units = int(round(profile["pull_comp_mm"] * 10.0))
+
+    pattern = pyembroidery.EmbPattern()
+
+    # اگر حالت تکه‌دوزی/اپلیکه فعال باشد: ایست دوخت اول (محل پارچه) و ایست دوم (تثبیت)
+    if applique:
+        ys, xs = np.where(alpha)
+        if len(xs) > 0:
+            bx0 = int(xs.min() * scale_x - half_w)
+            by0 = int(ys.min() * scale_y - half_h)
+            bx1 = int(xs.max() * scale_x - half_w)
+            by1 = int(ys.max() * scale_y - half_h)
+            add_rect_outline_stitches(pattern, bx0, by0, bx1, by1, step=22)
+            pattern.add_command(pyembroidery.STOP)
+            add_rect_outline_stitches(pattern, bx0, by0, bx1, by1, step=14)
+            pattern.add_command(pyembroidery.COLOR_CHANGE)
+
+    # دوخت هر رنگ روی یک سوزن مجزا
+    for c_idx, (cr, cg, cb) in enumerate(colors):
+        if c_idx > 0:
+            pattern.add_command(pyembroidery.COLOR_CHANGE)
+
+        dists = np.sqrt(
+            (rgb[:, :, 0].astype(np.float32) - cr) ** 2
+            + (rgb[:, :, 1].astype(np.float32) - cg) ** 2
+            + (rgb[:, :, 2].astype(np.float32) - cb) ** 2
+        )
+        # پیدا کردن نزدیک‌ترین پیکسل‌ها به این رنگ
+        if len(colors) == 1:
+            mask = alpha
+        else:
+            mask = alpha & (dists < 65.0)
+
+        ys, xs = np.where(mask)
+        if len(xs) == 0:
+            continue
+
+        # تشخیص هوشمند نوع دوخت (ساتن برای نوارهای باریک / تاتامی برای سطوح پهن)
+        use_satin = stitch_mode == "satin" or (stitch_mode == "auto" and len(xs) < (grid_w * grid_h * 0.08))
+
+        first_point = True
+        for y in range(0, grid_h, row_step):
+            row_xs = np.where(mask[y])[0]
+            if len(row_xs) == 0:
+                continue
+
+            # تقسیم ردیف به بازه‌های پیوسته
+            splits = np.where(np.diff(row_xs) > 2)[0] + 1
+            segments = np.split(row_xs, splits)
+            if (y // row_step) % 2 == 1:
+                segments = segments[::-1]
+
+            for seg in segments:
+                if len(seg) < 1:
+                    continue
+                x_start = int(seg[0] * scale_x - half_w - pull_units)
+                x_end = int(seg[-1] * scale_x - half_w + pull_units)
+                py = int(y * scale_y - half_h)
+
+                if first_point:
+                    pattern.add_stitch_absolute(pyembroidery.JUMP, x_start, py)
+                    first_point = False
+                else:
+                    pattern.add_stitch_absolute(pyembroidery.STITCH, x_start, py)
+
+                if use_satin or (x_end - x_start) <= 35:
+                    pattern.add_stitch_absolute(pyembroidery.STITCH, x_end, py)
+                else:
+                    span = max(1, x_end - x_start)
+                    steps = max(2, span // 32)
+                    for s in range(1, steps + 1):
+                        px = int(x_start + span * (s / steps))
+                        pattern.add_stitch_absolute(pyembroidery.STITCH, px, py)
+
+    pattern.add_command(pyembroidery.END)
+
+    buf = BytesIO()
+    pyembroidery.write_dst(pattern, buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": 'attachment; filename="elmin-embroidery.dst"'},
+    )
 
 
 @app.post("/ai-flatten")
 async def ai_flatten_design(file: UploadFile = File(...)):
     raw = await file.read()
     prompt = (
-        "Extract and recreate ONLY the printed or embroidered graphic design from this garment photo. "
-        "Flatten perspective completely as a straight front-facing 2D artwork. "
-        "Remove all fabric texture, wrinkles, folds, shadows, lighting glare, and the garment itself. "
-        "Preserve exact shapes, colors, and lettering sharply and cleanly on a solid pure white (#FFFFFF) background. "
-        "Output ONLY the cleaned artwork image."
+        "Extract ONLY the printed graphic design from this photo, flatten it straight in 2D, "
+        "remove fabric wrinkles and shadows, sharp clean artwork on pure white background."
     )
-    return call_gemini_image(raw, prompt)
+    hf_out = call_hf_image_edit(raw, prompt)
+    if hf_out:
+        return StreamingResponse(BytesIO(hf_out), media_type="image/png")
+
+    local_out = smart_local_flatten(raw)
+    return StreamingResponse(BytesIO(local_out), media_type="image/png")
 
 
 @app.post("/ai-edit")
@@ -164,343 +366,20 @@ async def ai_edit_design(file: UploadFile = File(...), instruction: str = Form(.
     inst = instruction.strip()
     if not inst:
         return JSONResponse(status_code=400, content={"error": "لطفاً دستور ویرایش را بنویسید."})
-    prompt = (
-        "Edit this logo/graphic design accurately according to the user's instruction: "
-        f"{inst}\n"
-        "Keep the rest of the artwork, proportions, and quality clean, sharp, and suitable for printing or embroidery. "
-        "Output ONLY the edited image."
-    )
-    return call_gemini_image(raw, prompt)
 
+    en_prompt = translate_fa_to_en(inst)
+    hf_out = call_hf_image_edit(raw, en_prompt)
+    if hf_out:
+        return StreamingResponse(BytesIO(hf_out), media_type="image/png")
 
-@app.post("/dtf-bundle")
-async def dtf_bundle(
-    file: UploadFile = File(...),
-    width_cm: float = Form(10.0),
-    height_cm: float = Form(10.0),
-    tolerance: int = Form(35),
-    color_count: int = Form(4),
-    mode: str = Form("dtf"),
-    out_format: str = Form("tiff"),
-    choke_px: int = Form(1),
-):
-    try:
-        raw = await file.read()
-        img = Image.open(BytesIO(raw)).convert("RGBA")
-        img = remove_bg_rgba(img, tolerance=tolerance)
-
-        target_w = cm_to_px(width_cm)
-        target_h = cm_to_px(height_cm)
-        img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
-
-        arr = np.array(img, dtype=np.uint8)
-        fg_mask = arr[:, :, 3] > 20
-        n_colors = max(1, min(12, int(color_count)))
-
-        rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
-        quant = rgb_img.quantize(colors=n_colors, method=Image.Quantize.MEDIANCUT)
-        q_idx = np.array(quant, dtype=np.int32)
-        palette = quant.getpalette() or []
-
-        zip_buf = BytesIO()
-        prefix = "puff" if mode.lower().strip() == "puff" else "dtf"
-
-        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            full_bytes, ext = save_layer_bytes(img, out_format)
-            zf.writestr(f"00_{prefix}_full_color_300dpi.{ext}", full_bytes)
-
-            layer_num = 1
-            for ci in range(n_colors):
-                layer_mask = fg_mask & (q_idx == ci)
-                if not np.any(layer_mask):
-                    continue
-                r = palette[ci * 3] if len(palette) > ci * 3 else 0
-                g = palette[ci * 3 + 1] if len(palette) > ci * 3 + 1 else 0
-                b = palette[ci * 3 + 2] if len(palette) > ci * 3 + 2 else 0
-
-                layer_arr = np.zeros_like(arr)
-                layer_arr[layer_mask, 0] = r
-                layer_arr[layer_mask, 1] = g
-                layer_arr[layer_mask, 2] = b
-                layer_arr[layer_mask, 3] = 255
-
-                layer_img = Image.fromarray(layer_arr, mode="RGBA")
-                layer_bytes, ext = save_layer_bytes(layer_img, out_format)
-                zf.writestr(f"{layer_num:02d}_{prefix}_color_{r:02x}{g:02x}{b:02x}.{ext}", layer_bytes)
-                layer_num += 1
-
-            white_alpha = Image.fromarray(np.where(fg_mask, 255, 0).astype(np.uint8), mode="L")
-            white_alpha = apply_choke(white_alpha, choke_px=choke_px)
-            wa_arr = np.array(white_alpha, dtype=np.uint8)
-
-            white_arr = np.zeros_like(arr)
-            white_arr[:, :, :3] = 255
-            white_arr[:, :, 3] = np.where(wa_arr > 127, 255, 0).astype(np.uint8)
-
-            white_bytes, ext = save_layer_bytes(Image.fromarray(white_arr, mode="RGBA"), out_format)
-            zf.writestr(f"{layer_num:02d}_{prefix}_WHITE_LAYER_LAST.{ext}", white_bytes)
-
-        zip_buf.seek(0)
-        return StreamingResponse(
-            zip_buf,
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="elmin_{prefix}_bundle.zip"'},
-        )
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-def estimate_auto_colors(rgb: np.ndarray, fg_mask: np.ndarray, max_colors: int = 8) -> int:
-    fg_pixels = rgb[fg_mask]
-    if len(fg_pixels) == 0:
-        return 1
-    step = max(1, len(fg_pixels) // 4000)
-    sample = (fg_pixels[::step] // 48) * 48
-    _, counts = np.unique(sample, axis=0, return_counts=True)
-    total = np.sum(counts)
-    significant = int(np.sum(counts >= total * 0.04))
-    return max(1, min(max_colors, significant))
-
-
-def auto_detect_stitch_type(fg_mask: np.ndarray) -> str:
-    total_fg = int(np.sum(fg_mask))
-    if total_fg == 0:
-        return "tatami"
-    padded = np.pad(fg_mask, 1, mode="constant", constant_values=False)
-    interior = (
-        padded[1:-1, 1:-1]
-        & padded[:-2, 1:-1]
-        & padded[2:, 1:-1]
-        & padded[1:-1, :-2]
-        & padded[1:-1, 2:]
-    )
-    edge_count = total_fg - int(np.sum(interior))
-    edge_ratio = edge_count / max(1, total_fg)
-    return "satin" if edge_ratio >= 0.28 else "tatami"
-
-
-@app.post("/to-dst")
-async def to_dst(
-    file: UploadFile = File(...),
-    width_cm: float = Form(10.0),
-    height_cm: float = Form(10.0),
-    tolerance: int = Form(35),
-    fabric: str = Form("jersey_30_28"),
-    stitch_type: str = Form("tatami"),
-    auto_stitch: int = Form(1),
-    applique: int = Form(0),
-    angle_deg: float = Form(45.0),
-    step_mm: float = Form(0.43),
-    needles: int = Form(3),
-    color_mode: str = Form("auto"),
-    run_size: str = Form("high"),
-):
-    try:
-        raw = await file.read()
-        img = Image.open(BytesIO(raw)).convert("RGBA")
-        img = remove_bg_rgba(img, tolerance=tolerance)
-
-        width_mm = max(5.0, float(width_cm) * 10.0)
-        height_mm = max(5.0, float(height_cm) * 10.0)
-
-        px_per_mm = 2.0
-        work_w = max(20, min(320, int(round(width_mm * px_per_mm))))
-        work_h = max(20, min(320, int(round(height_mm * px_per_mm))))
-        work_img = img.resize((work_w, work_h), Image.Resampling.LANCZOS)
-
-        arr = np.array(work_img, dtype=np.uint8)
-        fg_mask = arr[:, :, 3] > 20
-        if not np.any(fg_mask):
-            return JSONResponse(status_code=400, content={"error": "هیچ طرحی روی تصویر پیدا نشد."})
-
-        pull_comp_mm = 0.38 if fabric == "jersey_lycra" else 0.30
-        selected_stitch = auto_detect_stitch_type(fg_mask) if int(auto_stitch) == 1 else stitch_type
-
-        if selected_stitch == "satin":
-            step_val = 0.42 if fabric == "jersey_lycra" else 0.40
-            stitch_len_mm = 3.2
-        else:
-            step_val = 0.44 if fabric == "jersey_lycra" else 0.43
-            stitch_len_mm = 3.8
-
-        if run_size == "medium":
-            step_val = max(0.38, step_val - 0.02)
-        elif run_size == "low":
-            step_val = max(0.35, step_val - 0.04)
-
-        scale_x = ((width_mm + pull_comp_mm) * 10.0) / work_w
-        scale_y = ((height_mm + pull_comp_mm) * 10.0) / work_h
-
-        pattern = pyembroidery.EmbPattern()
-        total_stitches = 0
-        used_colors = 1
-
-        if int(applique) == 1:
-            ys, xs = np.where(fg_mask)
-            x_min, x_max = int(xs.min()), int(xs.max())
-            y_min, y_max = int(ys.min()), int(ys.max())
-            corners = [
-                (x_min, y_min), (x_max, y_min),
-                (x_max, y_max), (x_min, y_max), (x_min, y_min),
-            ]
-
-            def add_outline(step_px: float):
-                nonlocal total_stitches
-                for idx in range(len(corners) - 1):
-                    x0, y0 = corners[idx]
-                    x1, y1 = corners[idx + 1]
-                    length = math.hypot(x1 - x0, y1 - y0)
-                    steps = max(1, int(math.ceil(length / step_px)))
-                    if idx == 0:
-                        pattern.add_stitch_absolute(
-                            pyembroidery.JUMP,
-                            int(round(x0 * scale_x)),
-                            int(round(y0 * scale_y)),
-                        )
-                    for s in range(steps + 1):
-                        t = s / steps
-                        px = x0 + (x1 - x0) * t
-                        py = y0 + (y1 - y0) * t
-                        pattern.add_stitch_absolute(
-                            pyembroidery.STITCH,
-                            int(round(px * scale_x)),
-                            int(round(py * scale_y)),
-                        )
-                        total_stitches += 1
-
-            add_outline(step_px=4.0)
-            pattern.stop()
-
-            add_outline(step_px=3.0)
-            pattern.stop()
-
-            half_w_px = (3.2 / 2.0) * px_per_mm
-            satin_step_px = max(0.8, 0.42 * px_per_mm)
-            for idx in range(len(corners) - 1):
-                x0, y0 = corners[idx]
-                x1, y1 = corners[idx + 1]
-                dx, dy = x1 - x0, y1 - y0
-                length = max(1.0, math.hypot(dx, dy))
-                nx, ny = -dy / length, dx / length
-                steps = max(1, int(math.ceil(length / satin_step_px)))
-                for s in range(steps + 1):
-                    t = s / steps
-                    cx_p = x0 + dx * t
-                    cy_p = y0 + dy * t
-                    side = half_w_px if s % 2 == 0 else -half_w_px
-                    sx = cx_p + nx * side
-                    sy = cy_p + ny * side
-                    pattern.add_stitch_absolute(
-                        pyembroidery.STITCH,
-                        int(round(sx * scale_x)),
-                        int(round(sy * scale_y)),
-                    )
-                    total_stitches += 1
-        else:
-            n_needles = (
-                estimate_auto_colors(arr[:, :, :3], fg_mask, max_colors=8)
-                if color_mode == "auto"
-                else max(1, min(15, int(needles)))
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": (
+                f"دستور ترجمه‌شده: {en_prompt}\n"
+                "پاسخی از سرویس هوش مصنوعی دریافت نشد. "
+                "کلید HF_TOKEN و موجودی حساب Hugging Face را در Render بررسی کنید. "
+                "دکمه «صاف کردن طرح» بدون نیاز به API کار می‌کند."
             )
-            rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
-            quant = rgb_img.quantize(colors=n_needles, method=Image.Quantize.MEDIANCUT)
-            q_idx = np.array(quant, dtype=np.int32)
-
-            rad = math.radians(float(angle_deg))
-            cos_a, sin_a = math.cos(rad), math.sin(rad)
-            diag = int(math.hypot(work_w, work_h))
-            row_step_px = max(1.0, step_val * px_per_mm)
-            seg_step_px = max(1.0, stitch_len_mm * px_per_mm)
-
-            used_colors = 0
-            for ci in range(n_needles):
-                cmask = fg_mask & (q_idx == ci)
-                if np.sum(cmask) < 12:
-                    continue
-                if used_colors > 0:
-                    pattern.color_change()
-                used_colors += 1
-
-                cx, cy = work_w / 2.0, work_h / 2.0
-                row_idx = 0
-                y_r = -diag / 2.0
-                while y_r <= diag / 2.0:
-                    x_r_vals = np.arange(-diag / 2.0, diag / 2.0 + 1.0, 1.0)
-                    if row_idx % 2 == 1:
-                        x_r_vals = x_r_vals[::-1]
-
-                    runs = []
-                    in_run = False
-                    run_start = None
-                    last_pt = None
-                    for x_r in x_r_vals:
-                        x = int(round(cx + x_r * cos_a - y_r * sin_a))
-                        y = int(round(cy + x_r * sin_a + y_r * cos_a))
-                        hit = 0 <= x < work_w and 0 <= y < work_h and cmask[y, x]
-                        if hit:
-                            if not in_run:
-                                in_run = True
-                                run_start = (x, y)
-                            last_pt = (x, y)
-                        else:
-                            if in_run and run_start and last_pt:
-                                runs.append((run_start, last_pt))
-                            in_run = False
-                    if in_run and run_start and last_pt:
-                        runs.append((run_start, last_pt))
-
-                    for (x0, y0), (x1, y1) in runs:
-                        length = math.hypot(x1 - x0, y1 - y0)
-                        steps = max(1, int(math.ceil(length / seg_step_px)))
-                        pattern.add_stitch_absolute(
-                            pyembroidery.JUMP,
-                            int(round(x0 * scale_x)),
-                            int(round(y0 * scale_y)),
-                        )
-                        for s in range(steps + 1):
-                            t = s / steps
-                            px = x0 + (x1 - x0) * t
-                            py = y0 + (y1 - y0) * t
-                            pattern.add_stitch_absolute(
-                                pyembroidery.STITCH,
-                                int(round(px * scale_x)),
-                                int(round(py * scale_y)),
-                            )
-                            total_stitches += 1
-
-                    row_idx += 1
-                    y_r += row_step_px
-
-        if total_stitches == 0:
-            return JSONResponse(status_code=400, content={"error": "مسیر دوختی تولید نشد."})
-
-        saved_stitches = 0
-        saved_pct = 0
-        saved_min = 0.0
-        if run_size == "high" and int(applique) == 0:
-            dense_baseline = int(round(total_stitches * (step_val / 0.32)))
-            saved_stitches = max(0, dense_baseline - total_stitches)
-            saved_pct = int(round((saved_stitches / max(1, dense_baseline)) * 100))
-            saved_min = round(saved_stitches / 750.0, 1)
-
-        pattern.end()
-        out_buf = BytesIO()
-        pyembroidery.write_dst(pattern, out_buf)
-        out_buf.seek(0)
-
-        return StreamingResponse(
-            out_buf,
-            media_type="application/octet-stream",
-            headers={
-                "Content-Disposition": 'attachment; filename="elmin_design.dst"',
-                "X-Elmin-Stitch-Count": str(total_stitches),
-                "X-Elmin-Needle-Count": str(max(1, used_colors)),
-                "X-Elmin-Saved-Stitches": str(saved_stitches),
-                "X-Elmin-Saved-Percent": str(saved_pct),
-                "X-Elmin-Saved-Minutes": str(saved_min),
-                "X-Elmin-Stitch-Type": "applique" if int(applique) == 1 else selected_stitch,
-                "X-Elmin-Pull-Comp": str(pull_comp_mm),
-            },
-        )
-    except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        },
+    )
