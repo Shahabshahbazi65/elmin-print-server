@@ -112,40 +112,44 @@ def resize_cm_to_px(img: Image.Image, width_cm: float, dpi: int = DPI) -> Image.
 
 
 def apply_embroidery_effect_rgba(img: Image.Image, level: int = 2) -> Image.Image:
-    """ایجاد بافت چاپی گلدوزی‌نما (خطوط مورب نخ + سایه‌روشن و کنتراست بالا)."""
+    """ایجاد بافت چاپی گلدوزی‌نما به شکل بهینه (بدون مصرف حافظه زیاد)."""
     rgba = img.convert("RGBA")
-    arr = np.array(rgba, dtype=np.float32)
-    h, w, _ = arr.shape
+    w, h = rgba.size
 
-    rgb = arr[:, :, :3]
-    alpha = arr[:, :, 3]
+    r, g, b, a = rgba.split()
+    rgb = Image.merge("RGB", (r, g, b))
+    rgb = ImageEnhance.Color(rgb).enhance(1.18 + level * 0.05)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.15 + level * 0.06)
+    rgb = ImageEnhance.Sharpness(rgb).enhance(1.25 + level * 0.15)
 
-    # تقویت کنتراست و غلظت رنگ شبیه نخ گلدوزی
-    pil_rgb = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB")
-    pil_rgb = ImageEnhance.Color(pil_rgb).enhance(1.18 + level * 0.06)
-    pil_rgb = ImageEnhance.Contrast(pil_rgb).enhance(1.15 + level * 0.07)
-    pil_rgb = ImageEnhance.Sharpness(pil_rgb).enhance(1.3 + level * 0.2)
-    rgb = np.array(pil_rgb, dtype=np.float32)
+    tile_size = max(16, 24 + level * 8)
+    ty, tx = np.mgrid[0:tile_size, 0:tile_size].astype(np.float32)
+    freq = max(3.0, 7.0 - level)
+    wave = np.sin((tx + ty * 0.85) * (2.0 * np.pi / freq))
+    cross = np.cos((tx * 0.25 - ty) * (2.0 * np.pi / (freq * 2.2)))
+    strength = 10.0 + level * 5.0
+    tile_tex = (wave * 0.72 + cross * 0.28) * strength
 
-    # ایجاد بافت مورب شبیه دوخت ساتن/تاتامی
-    y_idx, x_idx = np.indices((h, w))
-    freq = max(3, 7 - level)
-    stitch_wave = np.sin((x_idx + y_idx * 0.85) * (2.0 * np.pi / freq))
-    cross_wave = np.cos((x_idx * 0.25 - y_idx) * (2.0 * np.pi / (freq * 2.2)))
+    tex_tile = Image.fromarray(np.clip(128.0 + tile_tex, 0, 255).astype(np.uint8), mode="L")
+    tex_full = Image.new("L", (w, h), 128)
+    for y in range(0, h, tile_size):
+        for x in range(0, w, tile_size):
+            tex_full.paste(tex_tile, (x, y))
 
-    strength = 12.0 + (level * 6.0)
-    texture = (stitch_wave * 0.72 + cross_wave * 0.28) * strength
+    rgb_arr = np.array(rgb, dtype=np.float32)
+    tex_arr = (np.array(tex_full, dtype=np.float32) - 128.0) / 128.0
+    a_arr = np.array(a, dtype=np.uint8)
+    opaque = a_arr > 20
 
-    opaque = alpha > 20
     for c in range(3):
-        rgb[:, :, c] = np.where(opaque, rgb[:, :, c] + texture, rgb[:, :, c])
+        rgb_arr[:, :, c] = np.where(
+            opaque,
+            np.clip(rgb_arr[:, :, c] + tex_arr * strength, 0, 255),
+            rgb_arr[:, :, c],
+        )
 
-    # سایه‌روشن ملایم روی لبه طرح (حالت پف دوخت)
-    edge_mask = (alpha > 20) & (alpha < 250)
-    alpha_clean = np.where(alpha >= 110, 255, 0).astype(np.uint8)
-    rgb = np.where(edge_mask[:, :, None], rgb * 0.82, rgb)
-
-    out = np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), alpha_clean])
+    alpha_clean = np.where(a_arr >= 110, 255, 0).astype(np.uint8)
+    out = np.dstack([rgb_arr.astype(np.uint8), alpha_clean])
     return Image.fromarray(out, mode="RGBA")
 
 
@@ -288,40 +292,46 @@ async def prepare_dtf(
     dtf_type: str = Form("standard"),  # standard | raised | embroidery
     emboss_level: int = Form(2),       # 1 تا 3
 ):
-    raw = await file.read()
-    img = Image.open(BytesIO(raw)).convert("RGBA")
-    if remove_bg:
-        img = remove_bg_rgba(img, tolerance=40)
+    try:
+        raw = await file.read()
+        img = Image.open(BytesIO(raw)).convert("RGBA")
+        if remove_bg:
+            img = remove_bg_rgba(img, tolerance=40)
 
-    img = resize_cm_to_px(img, width_cm=width_cm, dpi=DPI)
+        safe_width = max(2.0, min(40.0, float(width_cm)))
+        img = resize_cm_to_px(img, width_cm=safe_width, dpi=DPI)
+        level = max(1, min(3, int(emboss_level)))
 
-    if dtf_type == "raised":
-        r, g, b, a = img.split()
-        rgb = Image.merge("RGB", (r, g, b))
-        rgb = ImageEnhance.Contrast(rgb).enhance(1.18 + (emboss_level * 0.08))
-        rgb = ImageEnhance.Sharpness(rgb).enhance(1.4 + (emboss_level * 0.25))
-        rgb = ImageEnhance.Color(rgb).enhance(1.12)
+        if dtf_type == "raised":
+            r, g, b, a = img.split()
+            rgb = Image.merge("RGB", (r, g, b))
+            rgb = ImageEnhance.Contrast(rgb).enhance(1.18 + (level * 0.08))
+            rgb = ImageEnhance.Sharpness(rgb).enhance(1.4 + (level * 0.25))
+            rgb = ImageEnhance.Color(rgb).enhance(1.12)
 
-        a_arr = np.array(a, dtype=np.uint8)
-        threshold = max(90, 140 - emboss_level * 15)
-        a_arr = np.where(a_arr >= threshold, 255, 0).astype(np.uint8)
-        a_clean = Image.fromarray(a_arr, mode="L")
-        img = Image.merge("RGBA", (*rgb.split(), a_clean))
-        filename = f"elmin-dtf-raised-lvl{emboss_level}-300dpi.png"
-    elif dtf_type == "embroidery":
-        img = apply_embroidery_effect_rgba(img, level=max(1, min(3, emboss_level)))
-        filename = f"elmin-dtf-embroidery-lvl{emboss_level}-300dpi.png"
-    else:
-        filename = "elmin-dtf-standard-300dpi.png"
+            a_arr = np.array(a, dtype=np.uint8)
+            threshold = max(90, 140 - level * 15)
+            a_clean = Image.fromarray(np.where(a_arr >= threshold, 255, 0).astype(np.uint8), mode="L")
+            img = Image.merge("RGBA", (*rgb.split(), a_clean))
+            filename = f"elmin-dtf-raised-lvl{level}-300dpi.png"
 
-    buf = BytesIO()
-    img.save(buf, format="PNG", dpi=(DPI, DPI))
-    buf.seek(0)
-    return StreamingResponse(
-        buf,
-        media_type="image/png",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+        elif dtf_type == "embroidery":
+            img = apply_embroidery_effect_rgba(img, level=level).convert("RGBA")
+            filename = f"elmin-dtf-embroidery-lvl{level}-300dpi.png"
+
+        else:
+            filename = "elmin-dtf-standard-300dpi.png"
+
+        buf = BytesIO()
+        img.save(buf, format="PNG", dpi=(DPI, DPI))
+        buf.seek(0)
+        return StreamingResponse(
+            buf,
+            media_type="image/png",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": f"خطا در آماده‌سازی DTF: {str(e)}"})
 
 
 @app.post("/analyze-embroidery")
