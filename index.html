@@ -214,30 +214,61 @@
   </div>
 
   <div class="card">
-    <strong>۵. تنظیمات گلدوزی و فایل DST</strong>
+    <strong>۵. تنظیمات هوشمند گلدوزی و فایل DST</strong>
+
     <div class="row">
       <div class="field">
-        <label>جنس پارچه</label>
+        <label>جنس پارچه (فقط پنبه)</label>
         <select id="fabricSelect">
-          <option value="jersey_30_28">پنبه یکرو ۳۰ و ۲۸</option>
-          <option value="jersey_lycra">پنبه یکرو لاکرا ۳۰ و ۲۸</option>
-          <option value="hoodie">دورس / هودی</option>
-          <option value="tshirt">تیشرت نخی / لاکوست</option>
-          <option value="denim">جین و کتان</option>
-          <option value="nylon">شمعی / نایلون</option>
-          <option value="leather">چرم</option>
-          <option value="velvet">مخمل / حوله‌ای</option>
+          <option value="jersey_30_28">پنبه یکرو ۳۰ و ۲۸ (تیشرت)</option>
+          <option value="jersey_lycra">پنبه یکرو لاکرا ۳۰ و ۲۸ (شلوار)</option>
         </select>
       </div>
       <div class="field">
         <label>تیراژ سفارش</label>
         <select id="runSize">
-          <option value="low">تیراژ پایین (زیر ۵۰)</option>
+          <option value="high" selected>تیراژ بالا (اقتصادی - بالای ۳۰۰)</option>
           <option value="medium">تیراژ متوسط (۵۰ تا ۳۰۰)</option>
-          <option value="high">تیراژ بالا (بالای ۳۰۰)</option>
+          <option value="low">تیراژ پایین (زیر ۵۰)</option>
         </select>
       </div>
     </div>
+
+    <div class="row">
+      <label style="font-size:13px; display:flex; align-items:center; gap:8px; width:100%; background:#19232e; padding:9px 10px; border-radius:8px; border:1px solid #2d4c6b;">
+        <input type="checkbox" id="appliqueToggle">
+        <strong>حالت تیکه‌دوزی (Appliqué)</strong> — توقف خودکار برای جایگذاری و برش پارچه
+      </label>
+    </div>
+
+    <div class="tip-box" id="appliqueGuide" style="display:none; background:#1c2533; border-color:#3b6998; color:#cfe6ff;">
+      <strong>راهنمای خودکار اپراتور تیکه‌دوزی (Appliqué):</strong><br>
+      • <strong>مرحله ۱:</strong> دوخت خط جایگذاری (Placement Stitch) و <strong>توقف خودکار</strong><br>
+      • <strong>مرحله ۲:</strong> قرار دادن تیکه پارچه + دوخت تثبیت (Tack-down Stitch) و <strong>توقف خودکار</strong> برای برش اضافه پارچه<br>
+      • <strong>مرحله ۳:</strong> دوخت پایانی ساتن (عرض <strong>3.0 تا 3.5 mm</strong>) برای پوشش کامل لبه‌ها
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>تشخیص نوع دوخت</label>
+        <select id="autoStitchMode">
+          <option value="auto" selected>اتومات بر اساس نوع طراحی (اقتصادی)</option>
+          <option value="manual">دستی</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>نوع دوخت گلدوزی</label>
+        <select id="stitchSelect">
+          <option value="tatami">تاتامی / پرکنی (سطح پهن)</option>
+          <option value="satin">ساتن (خطی / لوگو / نوشته)</option>
+          <option value="puff3d">برجسته فوم‌دار (3D Puff)</option>
+          <option value="triple">تریپل ران</option>
+          <option value="stipple">استیپل / تور</option>
+          <option value="running">خطی / رانینگ</option>
+        </select>
+      </div>
+    </div>
+
     <div class="row">
       <div class="field">
         <label>تشخیص رنگ</label>
@@ -250,26 +281,16 @@
         <label>تعداد سوزن (دستی)</label>
         <input type="number" id="needleCount" min="1" max="15" value="3" disabled>
       </div>
-    </div>
-    <div class="row">
-      <div class="field">
-        <label>نوع دوخت گلدوزی</label>
-        <select id="stitchSelect">
-          <option value="tatami">تاتامی / پرکنی</option>
-          <option value="satin">ساتن (نوشته و خطوط پهن)</option>
-          <option value="puff3d">برجسته فوم‌دار (3D Puff)</option>
-          <option value="triple">تریپل ران (سه بخیه)</option>
-          <option value="stipple">استیپل / تور</option>
-          <option value="running">خطی / رانینگ</option>
-        </select>
-      </div>
       <div class="field"><label>زاویه (درجه)</label><input type="number" id="angleDeg" step="1" value="45"></div>
-      <div class="field"><label>تراکم (mm)</label><input type="number" id="stepMm" step="0.02" value="0.45"></div>
+      <div class="field"><label>تراکم (mm)</label><input type="number" id="stepMm" step="0.01" value="0.43"></div>
     </div>
-    <div class="tip-box" id="fabricTip">نوع دوخت و تراکم خودکار روی پارچه تنظیم می‌شود؛ هر نوع دوختی را که خواستید می‌توانید آزادانه تغییر دهید.</div>
+
+    <div class="tip-box" id="fabricTip"></div>
     <div class="stitch-box" id="stitchCountBox"></div>
+    <div class="tip-box" id="savingsBox" style="display:none; background:#1c2c22; border-color:#2e7d32; color:#c8f7c5;"></div>
+
     <div class="row">
-      <button id="srvDstBtn" class="purple">ذخیره فایل DST + شمارش سوزن</button>
+      <button id="srvDstBtn" class="purple">ذخیره فایل DST + محاسبه صرفه‌جویی</button>
     </div>
   </div>
 
@@ -279,23 +300,22 @@
   const APP_FOLDER = "ElminStudio";
 
   const FABRIC_TIPS = {
-    jersey_30_28: { angle: 45, step: 0.45, tip: 'یکرو ۳۰/۲۸: تاتامی سبک (۰.۴۵ mm) با زاویه ۴۵° و لایی برشی.' },
-    jersey_lycra: { angle: 45, step: 0.48, tip: 'یکرو لاکرا: فاصله باز (۰.۴۸ mm) با زاویه ۴۵° برای جلوگیری از موج‌دار شدن.' },
-    hoodie: { angle: 40, step: 0.40, tip: 'دورس/هودی: تراکم ۰.۴۰ mm با زاویه ۴۰° + زیرکش.' },
-    tshirt: { angle: 45, step: 0.45, tip: 'تیشرت نخی/لاکوست: تراکم ۰.۴۵ mm با زیرکش شبکه‌ای.' },
-    denim: { angle: 42, step: 0.38, tip: 'جین/کتان: تراکم ۰.۳۸ mm با زاویه ۴۲°.' },
-    nylon: { angle: 40, step: 0.50, tip: 'شمعی/نایلون: تراکم باز (۰.۵۰ mm) بدون زیرکش سنگین.' },
-    leather: { angle: 45, step: 0.58, tip: 'چرم: دوخت باز (۰.۵۸ mm) برای جلوگیری از برش خطی چرم.' },
-    velvet: { angle: 40, step: 0.38, tip: 'مخمل/حوله‌ای: تراکم ۰.۳۸ mm + زیرکش سنگین + طلق رویی.' }
-  };
-
-  const STITCH_TIPS = {
-    tatami: 'دوخت تاتامی: مناسب سطوح پهن و تیراژ بالا.',
-    satin: 'دوخت ساتن: مناسب نوشته‌ها، کادرها و خطوط براق و پهن.',
-    puff3d: 'گلدوزی برجسته فوم‌دار (3D Puff): تراکم خودکار ۰.۲۴ mm + دستور STOP برای قرار دادن فوم.',
-    triple: 'تریپل ران: سه بخیه ضخیم روی هم برای خطوط محکم و واضح.',
-    stipple: 'استیپل/تور: دوخت توری با مصرف نخ کم و بافت سبک.',
-    running: 'خطی/رانینگ: دوخت ساده و اقتصادی برای خطوط ظریف.'
+    jersey_30_28: {
+      name: 'پنبه یکرو ۳۰ و ۲۸ (تیشرت)',
+      angle: 45,
+      tatamiStep: 0.43,
+      satinStep: 0.41,
+      pullComp: 0.30,
+      pullLabel: '0.30 mm'
+    },
+    jersey_lycra: {
+      name: 'پنبه یکرو لاکرا ۳۰ و ۲۸ (شلوار)',
+      angle: 45,
+      tatamiStep: 0.44,
+      satinStep: 0.42,
+      pullComp: 0.38,
+      pullLabel: '0.35 تا 0.40 mm'
+    }
   };
 
   const canvas = document.getElementById('canvas');
@@ -319,6 +339,9 @@
   const layerOrderTip = document.getElementById('layerOrderTip');
   const fabricSelect = document.getElementById('fabricSelect');
   const runSize = document.getElementById('runSize');
+  const appliqueToggle = document.getElementById('appliqueToggle');
+  const appliqueGuide = document.getElementById('appliqueGuide');
+  const autoStitchMode = document.getElementById('autoStitchMode');
   const colorMode = document.getElementById('colorMode');
   const needleCount = document.getElementById('needleCount');
   const stitchSelect = document.getElementById('stitchSelect');
@@ -326,6 +349,7 @@
   const stepMm = document.getElementById('stepMm');
   const fabricTip = document.getElementById('fabricTip');
   const stitchCountBox = document.getElementById('stitchCountBox');
+  const savingsBox = document.getElementById('savingsBox');
   const eraserToggle = document.getElementById('eraserToggle');
   const paintToggle = document.getElementById('paintToggle');
   const eyedropperToggle = document.getElementById('eyedropperToggle');
@@ -338,7 +362,7 @@
   const preserveShade = document.getElementById('preserveShade');
 
   let aspect = 1;
-  let activeTool = ''; // '', 'eraser', 'paint', 'eyedropper', 'crop'
+  let activeTool = '';
   let isDrawing = false;
   let cropStart = null;
   let cropBox = null;
@@ -350,7 +374,6 @@
     statusBox.style.display = show ? 'block' : 'none';
   }
 
-  // ساخت خودکار پوشه ElminStudio در اندروید هنگام شروع برنامه
   async function ensureElminFolder() {
     try {
       const cap = window.Capacitor;
@@ -416,7 +439,7 @@
     ctx.drawImage(tmp, 0, 0);
     aspect = canvas.width / canvas.height;
     if (lockRatio.checked) heightCm.value = (parseFloat(widthCm.value || 10) / aspect).toFixed(1);
-    zoom = 1; applyZoom(); saveHistory(); updateDimInfo();
+    zoom = 1; applyZoom(); saveHistory(); updateDimInfo(); updateFabricTipOnly();
     setTool('');
     showStatus('برش انجام شد.');
   });
@@ -431,25 +454,66 @@
   brushSize.addEventListener('input', () => brushVal.textContent = brushSize.value);
   replaceTol.addEventListener('input', () => repTolVal.textContent = replaceTol.value);
 
-  // رفع باگ انتخاب دوخت گلدوزی: تغییر پارچه/تیراژ دیگر دوخت انتخابی کاربر را پاک نمی‌کند
+  function detectDesignTypeFromCanvas() {
+    if (!canvas.width || !canvas.height) return 'tatami';
+    const tmp = document.createElement('canvas');
+    const tw = 100, th = Math.max(20, Math.round(100 * (canvas.height / canvas.width)));
+    tmp.width = tw; tmp.height = th;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(canvas, 0, 0, tw, th);
+    const d = tctx.getImageData(0, 0, tw, th).data;
+    let fg = 0, edge = 0;
+    for (let y = 1; y < th - 1; y++) {
+      for (let x = 1; x < tw - 1; x++) {
+        const a = d[(y * tw + x) * 4 + 3] > 20;
+        if (!a) continue;
+        fg++;
+        const n1 = d[((y - 1) * tw + x) * 4 + 3] > 20;
+        const n2 = d[((y + 1) * tw + x) * 4 + 3] > 20;
+        const n3 = d[(y * tw + (x - 1)) * 4 + 3] > 20;
+        const n4 = d[(y * tw + (x + 1)) * 4 + 3] > 20;
+        if (!(n1 && n2 && n3 && n4)) edge++;
+      }
+    }
+    if (fg === 0) return 'tatami';
+    return (edge / fg) >= 0.28 ? 'satin' : 'tatami';
+  }
+
   function updateFabricTipOnly() {
-    const p = FABRIC_TIPS[fabricSelect.value];
-    if (!p) return;
-    let step = p.step;
-    if (stitchSelect.value === 'puff3d') step = 0.24;
-    else if (runSize.value === 'medium') step = +(step + 0.04).toFixed(2);
-    else if (runSize.value === 'high') step = +(step + 0.08).toFixed(2);
+    const p = FABRIC_TIPS[fabricSelect.value] || FABRIC_TIPS.jersey_30_28;
+    const isApplique = appliqueToggle.checked;
+    appliqueGuide.style.display = isApplique ? 'block' : 'none';
+
+    if (autoStitchMode.value === 'auto' && canvas.width) {
+      stitchSelect.value = detectDesignTypeFromCanvas();
+    }
+
+    const st = stitchSelect.value;
+    let step = st === 'satin' ? p.satinStep : p.tatamiStep;
+    let underlay = st === 'satin' ? 'Edge Run' : 'سبک جهت‌دار';
+    let stitchLen = st === 'satin' ? 'پوشش کامل لبه' : '3.5 تا 4.0 mm';
+
+    if (runSize.value === 'medium') step = Math.max(0.38, +(step - 0.02).toFixed(2));
+    if (runSize.value === 'low') step = Math.max(0.35, +(step - 0.05).toFixed(2));
+
     angleDeg.value = p.angle;
     stepMm.value = step.toFixed(2);
-    fabricTip.textContent = `${p.tip} | ${STITCH_TIPS[stitchSelect.value] || ''}`;
+
+    fabricTip.innerHTML =
+      `<strong>${p.name}</strong> | جبران کشش (Pull Comp): <strong>${p.pullLabel}</strong><br>` +
+      `پیشنهاد: <strong>${st === 'satin' ? 'Satin' : st === 'tatami' ? 'Tatami' : st}</strong> • تراکم: <strong>${step.toFixed(2)} mm</strong> • طول بخیه: <strong>${stitchLen}</strong> • زیرکش: <strong>${underlay}</strong><br>` +
+      `سوزن پیشنهادی: <strong>Ballpoint 75/11</strong> + لایی برشی (برای جلوگیری از سوراخ شدن دور پارچه).`;
   }
+
+  appliqueToggle.addEventListener('change', updateFabricTipOnly);
+  autoStitchMode.addEventListener('change', updateFabricTipOnly);
   fabricSelect.addEventListener('change', updateFabricTipOnly);
   runSize.addEventListener('change', updateFabricTipOnly);
   stitchSelect.addEventListener('change', () => {
-    if (stitchSelect.value === 'puff3d') stepMm.value = '0.24';
-    else if (stitchSelect.value === 'stipple') stepMm.value = '0.80';
-    fabricTip.textContent = STITCH_TIPS[stitchSelect.value] || '';
+    autoStitchMode.value = 'manual';
+    updateFabricTipOnly();
   });
+  updateFabricTipOnly();
 
   function rgbToHsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
@@ -546,8 +610,9 @@
       widthCm.value = 10;
       heightCm.value = (10 / aspect).toFixed(1);
       zoom = 1; applyZoom();
-      history = []; saveHistory(); updateDimInfo();
+      history = []; saveHistory(); updateDimInfo(); updateFabricTipOnly();
       stitchCountBox.style.display = 'none';
+      savingsBox.style.display = 'none';
       if (activeTool) setTool('');
       showStatus('عکس بارگذاری شد.');
     };
@@ -572,7 +637,7 @@
       canvas.width = prev.width; canvas.height = prev.height;
       ctx.putImageData(prev, 0, 0);
       aspect = prev.width / prev.height;
-      updateDimInfo(); applyZoom();
+      updateDimInfo(); applyZoom(); updateFabricTipOnly();
     }
   });
 
@@ -587,7 +652,7 @@
       if (Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB) <= tol) d[i + 3] = 0;
     }
     ctx.putImageData(imgData, 0, 0);
-    saveHistory();
+    saveHistory(); updateFabricTipOnly();
     showStatus('پس‌زمینه حذف شد.');
   });
 
@@ -825,11 +890,25 @@
       if (isDst) {
         const st = res.headers.get('X-Elmin-Stitch-Count');
         const nd = res.headers.get('X-Elmin-Needle-Count') || needleCount.value || '1';
+        const savedSt = res.headers.get('X-Elmin-Saved-Stitches');
+        const savedPct = res.headers.get('X-Elmin-Saved-Percent');
+        const savedMin = res.headers.get('X-Elmin-Saved-Minutes');
+        const appliedStitch = res.headers.get('X-Elmin-Stitch-Type') || stitchSelect.value;
+
         if (st) {
           const stNum = parseInt(st, 10);
-          stitchCountBox.textContent = `تعداد بخیه: ${stNum.toLocaleString('fa-IR')} | سوزن/رنگ: ${nd}`;
+          stitchCountBox.textContent =
+            `تعداد بخیه: ${stNum.toLocaleString('fa-IR')} | نوع دوخت: ${appliedStitch} | سوزن/رنگ: ${nd}`;
           stitchCountBox.style.display = 'block';
-          finalName = `elmin_${fabricSelect.value}_${stitchSelect.value}_${nd}n_${stNum}st.dst`;
+          finalName = `elmin_${fabricSelect.value}_${appliedStitch}_${appliqueToggle.checked ? 'applique_' : ''}${stNum}st.dst`;
+        }
+        if (savedSt && parseInt(savedSt, 10) > 0) {
+          savingsBox.innerHTML =
+            `<strong>صرفه‌جویی حالت اقتصادی تیراژ بالا</strong> نسبت به حالت پر‌تراکم:<br>` +
+            `حدود <strong>${parseInt(savedSt, 10).toLocaleString('fa-IR')} بخیه کمتر (${savedPct}%)</strong> ≈ <strong>${savedMin} دقیقه</strong> صرفه‌جویی در هر عدد دوخت (با حفظ پوشش کامل زیر کار).`;
+          savingsBox.style.display = 'block';
+        } else {
+          savingsBox.style.display = 'none';
         }
       }
       await saveBlobFile(await res.blob(), finalName);
@@ -852,9 +931,15 @@
   });
   document.getElementById('srvDstBtn').addEventListener('click', () => {
     sendToServer('/to-dst', `elmin_${stitchSelect.value}_${widthCm.value}cm.dst`, {
-      fabric: fabricSelect.value, stitch_type: stitchSelect.value,
-      angle_deg: angleDeg.value || '45', step_mm: stepMm.value || '0.45',
-      needles: needleCount.value || '1', color_mode: colorMode.value, run_size: runSize.value
+      fabric: fabricSelect.value,
+      stitch_type: stitchSelect.value,
+      auto_stitch: autoStitchMode.value === 'auto' ? '1' : '0',
+      applique: appliqueToggle.checked ? '1' : '0',
+      angle_deg: angleDeg.value || '45',
+      step_mm: stepMm.value || '0.43',
+      needles: needleCount.value || '1',
+      color_mode: colorMode.value,
+      run_size: runSize.value
     }, true);
   });
 
@@ -885,7 +970,7 @@
         ctx.drawImage(img, 0, 0);
         aspect = img.width / img.height;
         if (lockRatio.checked) heightCm.value = (parseFloat(widthCm.value || 10) / aspect).toFixed(1);
-        zoom = 1; applyZoom(); updateDimInfo(); saveHistory();
+        zoom = 1; applyZoom(); updateDimInfo(); saveHistory(); updateFabricTipOnly();
         showStatus(doneMsg);
       };
       img.src = URL.createObjectURL(outBlob);
